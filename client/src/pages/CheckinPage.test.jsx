@@ -1,0 +1,84 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+
+vi.mock('../api.js', async () => {
+  const actual = await vi.importActual('../api.js');
+  return { ...actual, api: { checkin: vi.fn(), state: vi.fn() } };
+});
+import { api, ApiError } from '../api.js';
+import CheckinPage from './CheckinPage.jsx';
+import { routerFuture } from '../App.jsx';
+
+function renderPage() {
+  return render(
+    <MemoryRouter future={routerFuture}>
+      <CheckinPage />
+    </MemoryRouter>,
+  );
+}
+const emptyState = { checkins: [], winners: [], me: null };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.state.mockResolvedValue(emptyState);
+});
+
+describe('CheckinPage', () => {
+  it('shows the form when no code is stored', async () => {
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Điểm danh' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Mã nhân viên/)).toBeInTheDocument();
+  });
+
+  it('checks in, stores normalized code and hides the form', async () => {
+    api.checkin.mockResolvedValue({ code: 'nd.giang1' });
+    renderPage();
+    await userEvent.type(await screen.findByLabelText(/Mã nhân viên/), ' ND.Giang1 ');
+    await userEvent.click(screen.getByRole('button', { name: 'Điểm danh' }));
+    expect(await screen.findByRole('heading', { name: 'Danh sách tham dự' })).toBeInTheDocument();
+    expect(api.checkin).toHaveBeenCalledWith('nd.giang1');
+    expect(localStorage.getItem('yep.myCode')).toBe('nd.giang1');
+    expect(screen.queryByRole('button', { name: 'Điểm danh' })).not.toBeInTheDocument();
+  });
+
+  it('shows server error and keeps storage empty', async () => {
+    api.checkin.mockRejectedValue(new ApiError(400, { error: 'ALREADY_CHECKED_IN' }));
+    renderPage();
+    await userEvent.type(await screen.findByLabelText(/Mã nhân viên/), 'nd.giang1');
+    await userEvent.click(screen.getByRole('button', { name: 'Điểm danh' }));
+    expect(await screen.findByText('Mã này đã được điểm danh')).toBeInTheDocument();
+    expect(localStorage.getItem('yep.myCode')).toBeNull();
+  });
+
+  it('rejects invalid code client-side without calling the API', async () => {
+    renderPage();
+    await userEvent.type(await screen.findByLabelText(/Mã nhân viên/), 'nd giang');
+    await userEvent.click(screen.getByRole('button', { name: 'Điểm danh' }));
+    expect(await screen.findByText(/chỉ gồm chữ a–z/)).toBeInTheDocument();
+    expect(api.checkin).not.toHaveBeenCalled();
+  });
+
+  it('clears a stale stored code when server says not checked in', async () => {
+    localStorage.setItem('yep.myCode', 'nd.giang1');
+    api.state.mockResolvedValue({ checkins: [], winners: [], me: { code: 'nd.giang1', checkedIn: false } });
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Điểm danh' })).toBeInTheDocument();
+    expect(localStorage.getItem('yep.myCode')).toBeNull();
+  });
+
+  it('highlights my code and lists winners', async () => {
+    localStorage.setItem('yep.myCode', 'nd.giang1');
+    api.state.mockResolvedValue({
+      checkins: ['hm.trang', 'nd.giang1'],
+      winners: ['hm.trang'],
+      me: { code: 'nd.giang1', checkedIn: true },
+    });
+    renderPage();
+    const me = await screen.findByText('nd.giang1', { selector: 'li' });
+    expect(me).toHaveClass('is-me');
+    const section = screen.getByRole('heading', { name: 'Người trúng thưởng' }).closest('section');
+    await waitFor(() => expect(section).toHaveTextContent('hm.trang'));
+  });
+});
