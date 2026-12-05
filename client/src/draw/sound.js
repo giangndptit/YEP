@@ -5,10 +5,12 @@ const DRAW_URL = '/assets/music/draw.mp3';
 const WIN_URL = '/assets/music/win.mp3';
 
 // Vite dev (and the SPA fallback in production) answers missing files with index.html and 200,
-// so presence means "HEAD returns an audio/* content-type", not just res.ok.
-async function hasAudio(url) {
+// so presence means "the response has an audio/* content-type", not just res.ok.
+// A ranged GET (not HEAD): Vite's dev server answers HEAD for real files via its HTML fallback.
+export async function hasAudio(url) {
   try {
-    const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+    const res = await fetch(url, { headers: { Range: 'bytes=0-1' }, cache: 'no-store' });
+    res.body?.cancel?.();
     return res.ok && (res.headers.get('content-type') || '').startsWith('audio/');
   } catch {
     return false;
