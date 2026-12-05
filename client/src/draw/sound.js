@@ -1,8 +1,11 @@
-// Draw music: plays /assets/music/draw.mp3 (looped) and /assets/music/win.mp3 when present,
+// Draw music: /assets/music/draw.mp3 loops as background from page open (swelling during the
+// spin, ducked under /assets/music/win.mp3) when present,
 // otherwise synthesises a drum roll + arpeggio loop and a fanfare chord with Web Audio.
 
 const DRAW_URL = '/assets/music/draw.mp3';
 const WIN_URL = '/assets/music/win.mp3';
+const BG_VOL = 0.55; // background level while idle on /draw
+const DUCK_VOL = 0.15; // under the win sound
 
 // Vite dev (and the SPA fallback in production) answers missing files with index.html and 200,
 // so presence means "the response has an audio/* content-type", not just res.ok.
@@ -30,6 +33,27 @@ export function createDrawMusic() {
   let startedAt = 0;
   let noiseBuf = null;
   let fadeTimer = null;
+  let restoreTimer = null;
+  let bgOn = false; // draw.mp3 is looping as background music
+  let gen = 0; // bumped by dispose(): cancels a startBackground still waiting on play()
+
+  // One fade at a time: a new target cancels the previous fade.
+  function fadeTo(target, ms, done) {
+    if (!drawAudio) return;
+    if (fadeTimer) clearInterval(fadeTimer);
+    const from = drawAudio.volume;
+    const steps = Math.max(1, Math.round(ms / 40));
+    let i = 0;
+    fadeTimer = setInterval(() => {
+      i += 1;
+      drawAudio.volume = Math.min(1, Math.max(0, from + ((target - from) * i) / steps));
+      if (i >= steps) {
+        clearInterval(fadeTimer);
+        fadeTimer = null;
+        done?.();
+      }
+    }, 40);
+  }
 
   // Probe for the mp3 files once, at page load.
   const ready = Promise.all([hasAudio(DRAW_URL), hasAudio(WIN_URL)]).then(([d, w]) => {
@@ -185,17 +209,38 @@ export function createDrawMusic() {
 
   return {
     ready,
+    // Background loop of draw.mp3 from the moment /draw opens. Resolves true when it is
+    // playing, false when there is no file or the browser blocked autoplay (no gesture yet).
+    async startBackground() {
+      const myGen = gen;
+      await ready;
+      if (!drawAudio || myGen !== gen) return false;
+      if (bgOn && !drawAudio.paused) return true;
+      drawAudio.volume = BG_VOL;
+      try {
+        await drawAudio.play();
+      } catch {
+        return false;
+      }
+      if (myGen !== gen) { drawAudio.pause(); return false; }
+      bgOn = true;
+      return true;
+    },
     // Must be called from a user gesture (the QUAY SỐ click) to satisfy autoplay policy.
     start() {
       if (playing) return;
       audioCtx(); // unlock Web Audio inside the gesture even when mp3s are used
       playing = drawAudio ? 'file' : 'synth';
       if (playing === 'file') {
-        if (fadeTimer) clearInterval(fadeTimer);
-        fadeTimer = null;
-        drawAudio.currentTime = 0;
-        drawAudio.volume = 1;
-        drawAudio.play().catch(() => {});
+        if (bgOn && !drawAudio.paused) {
+          fadeTo(1, 400); // background already running: swell it for the spin
+        } else {
+          if (fadeTimer) clearInterval(fadeTimer);
+          fadeTimer = null;
+          drawAudio.currentTime = 0;
+          drawAudio.volume = 1;
+          drawAudio.play().then(() => { bgOn = true; }).catch(() => {});
+        }
       } else {
         startSynth();
       }
@@ -211,19 +256,20 @@ export function createDrawMusic() {
       const branch = playing;
       playing = null;
       if (branch === 'file') {
-        const a = drawAudio;
-        let v = a.volume;
-        if (fadeTimer) clearInterval(fadeTimer);
-        fadeTimer = setInterval(() => {
-          v = Math.max(0, v - 0.1);
-          a.volume = v;
-          if (v <= 0) { clearInterval(fadeTimer); fadeTimer = null; a.pause(); a.volume = 1; }
-        }, 40);
+        if (bgOn) fadeTo(BG_VOL, 400); // back to background level, keep looping
+        else fadeTo(0, 400, () => { drawAudio.pause(); drawAudio.volume = 1; });
       } else {
         stopSynth();
       }
     },
     fanfare() {
+      // Duck the background under the win sound, then bring it back.
+      if (bgOn && drawAudio) {
+        fadeTo(DUCK_VOL, 250);
+        if (restoreTimer) clearTimeout(restoreTimer);
+        const ms = winAudio && Number.isFinite(winAudio.duration) ? winAudio.duration * 1000 : 3000;
+        restoreTimer = setTimeout(() => { restoreTimer = null; if (!playing) fadeTo(BG_VOL, 1200); }, ms + 300);
+      }
       if (winAudio) {
         winAudio.muted = false;
         winAudio.currentTime = 0;
@@ -231,6 +277,25 @@ export function createDrawMusic() {
       } else {
         synthFanfare();
       }
+    },
+    // True when a draw.mp3 exists (so a blocked autoplay is worth retrying on a gesture).
+    hasBackground() {
+      return !!drawAudio;
+    },
+    // Page unmount: silence everything. Not permanent (React StrictMode unmounts and remounts
+    // once in dev), so a later startBackground() may play again.
+    dispose() {
+      gen += 1;
+      if (fadeTimer) clearInterval(fadeTimer);
+      if (restoreTimer) clearTimeout(restoreTimer);
+      fadeTimer = restoreTimer = null;
+      if (loopTimer) stopSynth();
+      drawAudio?.pause();
+      winAudio?.pause();
+      playing = null;
+      bgOn = false;
+      if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {});
+      ctx = null;
     },
   };
 }

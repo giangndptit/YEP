@@ -5,7 +5,10 @@ import userEvent from '@testing-library/user-event';
 // jsdom has no WebGL: replace the 3D scene, confetti and audio with inert mocks.
 vi.mock('../draw/LotteryScene.jsx', () => ({ default: () => null }));
 vi.mock('canvas-confetti', () => ({ default: vi.fn() }));
-const music = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn(), fanfare: vi.fn(), ready: Promise.resolve() }));
+const music = vi.hoisted(() => ({
+  start: vi.fn(), stop: vi.fn(), fanfare: vi.fn(), dispose: vi.fn(), ready: Promise.resolve(),
+  startBackground: vi.fn(), hasBackground: vi.fn(),
+}));
 vi.mock('../draw/sound.js', () => ({ createDrawMusic: () => music }));
 vi.mock('../api.js', async () => {
   const actual = await vi.importActual('../api.js');
@@ -20,6 +23,8 @@ describe('DrawPage music', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.adminState.mockResolvedValue(state);
+    music.startBackground.mockResolvedValue(true);
+    music.hasBackground.mockReturnValue(true);
   });
 
   async function clickDraw() {
@@ -127,5 +132,37 @@ describe('DrawPage logo', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('starts the background music as soon as the page opens', async () => {
+    render(<DrawPage />);
+    await waitFor(() => expect(music.startBackground).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('Bấm vào màn hình để bật nhạc')).toBeNull();
+  });
+
+  it('when autoplay is blocked, shows a hint and starts the music on the first click anywhere', async () => {
+    music.startBackground.mockResolvedValueOnce(false).mockResolvedValue(true);
+    const user = userEvent.setup();
+    render(<DrawPage />);
+    const hint = await screen.findByText('Bấm vào màn hình để bật nhạc');
+    await user.click(hint);
+    await waitFor(() => expect(music.startBackground).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText('Bấm vào màn hình để bật nhạc')).toBeNull());
+  });
+
+  it('shows no hint when there is no background track', async () => {
+    music.startBackground.mockResolvedValue(false);
+    music.hasBackground.mockReturnValue(false);
+    render(<DrawPage />);
+    await waitFor(() => expect(music.startBackground).toHaveBeenCalled());
+    await screen.findByRole('button', { name: 'QUAY SỐ' });
+    expect(screen.queryByText('Bấm vào màn hình để bật nhạc')).toBeNull();
+  });
+
+  it('silences everything when leaving the page', async () => {
+    const { unmount } = render(<DrawPage />);
+    await screen.findByRole('button', { name: 'QUAY SỐ' });
+    unmount();
+    expect(music.dispose).toHaveBeenCalledTimes(1);
   });
 });

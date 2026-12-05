@@ -234,6 +234,10 @@ button:disabled { opacity: .6; }
 }
 @keyframes shine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
 .draw-error { margin: 0; color: #ffb3b3; font-size: 20px; font-weight: 600; }
+.draw-sound-hint {
+  margin: 0; color: var(--gold, #F5C451); font-size: 18px; font-weight: 600;
+  animation: pulse-text 1.6s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   .beam, .bokeh, .draw-btn::after, .result-status { animation: none; }
 }

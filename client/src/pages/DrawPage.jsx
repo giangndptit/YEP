@@ -102,7 +102,40 @@ export default function DrawPage() {
   const { phase, code, timeline, droppedCount, error, requesting } = seq;
 
   const music = useMemo(() => createDrawMusic(), []);
-  useEffect(() => () => music.stop(), [music]);
+  useEffect(() => () => music.dispose(), [music]);
+
+  // Background music starts as soon as /draw opens. Browsers block autoplay until the page has
+  // had a user gesture (arriving from /login in the same tab counts; a fresh load does not), so
+  // when blocked we start it on the first click/key anywhere and show a small hint meanwhile.
+  const [needsTap, setNeedsTap] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    let armed = false;
+    const arm = () => {
+      if (armed) return;
+      armed = true;
+      window.addEventListener('pointerdown', retry);
+      window.addEventListener('keydown', retry);
+    };
+    const disarm = () => {
+      if (!armed) return;
+      armed = false;
+      window.removeEventListener('pointerdown', retry);
+      window.removeEventListener('keydown', retry);
+    };
+    const settle = (ok) => {
+      if (!alive) return;
+      if (ok || !music.hasBackground()) { setNeedsTap(false); return; }
+      setNeedsTap(true);
+      arm();
+    };
+    function retry() {
+      disarm();
+      music.startBackground().then(settle);
+    }
+    music.startBackground().then(settle);
+    return () => { alive = false; disarm(); };
+  }, [music]);
 
   // Resume an unconfirmed result once, on the first admin state we receive.
   const resumed = useRef(false);
@@ -260,6 +293,9 @@ export default function DrawPage() {
               >
                 QUAY SỐ
               </button>
+            )}
+            {needsTap && (
+              <p className="draw-sound-hint">Bấm vào màn hình để bật nhạc</p>
             )}
             {(error || noneLeft) && (
               <p className="draw-error" role="alert">{error ?? 'Không còn người nào để quay'}</p>
