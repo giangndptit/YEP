@@ -44,11 +44,16 @@ button:disabled { opacity: .6; }
 .success { text-align: center; }
 .success strong { color: var(--gold); }
 .code-list, .winner-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.code { padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, .12); font-size: .9rem; }
+.code {
+  padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, .12); font-size: .9rem;
+  /* a 50-char code must wrap inside a phone-width chip instead of widening the page */
+  max-width: 100%; overflow-wrap: anywhere;
+}
 .code.is-me { background: var(--gold); color: var(--navy); font-weight: 800; animation: blink 1.2s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: .55; box-shadow: 0 0 14px var(--gold); } }
 .winner-list { flex-direction: column; flex-wrap: nowrap; }
 .winner-list li { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.winner-code { min-width: 0; overflow-wrap: anywhere; }
 .rank {
   width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
   background: var(--gold); color: var(--navy); font-weight: 800; font-size: .85rem;
