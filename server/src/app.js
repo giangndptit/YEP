@@ -24,7 +24,7 @@ export async function createApp({ dataDir, staticDir, randomInt } = {}) {
   });
 
   app.get('/api/config', (_req, res) => {
-    res.json({ publicUrl: process.env.PUBLIC_URL ?? null });
+    res.json({ publicUrl: process.env.PUBLIC_URL || null }); // empty in .env = not set
   });
 
   app.post('/api/login', (req, res) => {

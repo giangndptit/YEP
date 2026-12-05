@@ -34,6 +34,12 @@ Server Express phục vụ cả API lẫn `client/dist` tại `http://localhost:
 
 ## Biến môi trường
 
+Cách dễ nhất: sao chép file mẫu rồi sửa giá trị. Server tự đọc `.env` ở thư mục gốc repo khi khởi động (biến đặt trong shell được ưu tiên hơn). File `.env` không được commit.
+
+```bash
+cp .env.example .env
+```
+
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
 | `PORT` | `3000` | Cổng server |
@@ -45,7 +51,7 @@ Tài khoản admin cố định trong code: `poorcoder` / `poorcoder`.
 
 **Token đăng nhập admin hết hạn sau 24 giờ**, và nếu không đặt `ADMIN_SECRET` thì mọi token mất hiệu lực mỗi khi restart server. Vì vậy vào **ngày sự kiện**: chạy server với `ADMIN_SECRET` cố định, rồi **đăng nhập lại** `/login` trên máy chiếu trước giờ quay (đừng dùng phiên đăng nhập từ hôm trước).
 
-Ví dụ: `PUBLIC_URL=http://192.168.1.50:3000 ADMIN_SECRET=chuoi-bi-mat npm start`
+Ví dụ đặt trực tiếp trong shell thay vì `.env`: `PUBLIC_URL=http://192.168.1.50:3000 ADMIN_SECRET=chuoi-bi-mat npm start`
 
 ## Asset (tùy chọn)
 

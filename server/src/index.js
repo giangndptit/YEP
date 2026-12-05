@@ -1,3 +1,4 @@
+import './env.js'; // first: loads .env before auth.js reads ADMIN_SECRET
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

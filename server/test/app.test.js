@@ -108,6 +108,19 @@ describe('api', () => {
     expect(n.body).toEqual({ error: 'NOT_FOUND' });
   });
 
+  it('config: an empty PUBLIC_URL (blank line in .env) counts as unset', async () => {
+    const prev = process.env.PUBLIC_URL;
+    try {
+      process.env.PUBLIC_URL = '';
+      expect((await request(app).get('/api/config')).body).toEqual({ publicUrl: null });
+      process.env.PUBLIC_URL = 'https://yep.example.com';
+      expect((await request(app).get('/api/config')).body).toEqual({ publicUrl: 'https://yep.example.com' });
+    } finally {
+      if (prev === undefined) delete process.env.PUBLIC_URL;
+      else process.env.PUBLIC_URL = prev;
+    }
+  });
+
   it('serves SPA fallback from staticDir', async () => {
     const sd = await fs.mkdtemp(path.join(os.tmpdir(), 'yep-static-'));
     await fs.writeFile(path.join(sd, 'index.html'), '<h1>spa</h1>');
