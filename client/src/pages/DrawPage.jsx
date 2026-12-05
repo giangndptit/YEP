@@ -12,8 +12,10 @@ const LotteryScene = lazy(() => import('../draw/LotteryScene.jsx'));
 
 const STAGE_W = 1920;
 const STAGE_H = 1080;
-const LIST_W = 400; // usable width of the attendee list
-const LIST_H = 830;
+// Fallback size of the attendee grid (stage px) before it is measured; matches the
+// .draw-left panel content box at 1920×1080 (see theme.css .draw-stage / .draw-panel).
+export const LIST_W = 450;
+export const LIST_H = 900;
 
 // Probe an optional image; resolves to true only if it really is an image.
 function useOptionalImage(url) {
@@ -39,18 +41,44 @@ function useStageScale() {
   return scale;
 }
 
-// Largest font size (px) that fits all codes in the attendee panel as a multi-column grid.
+// Box model of one attendee chip in the /draw grid. Single source of truth:
+// DrawPage passes these to theme.css as CSS variables, so the maths below and
+// the rendered grid cannot drift apart.
+export const CODE_GRID = {
+  lineHeight: 1.32, // line-height of .draw-candidates .code
+  padY: 2,
+  padX: 6,
+  gapY: 4,
+  gapX: 6,
+  charW: 0.6, // average glyph width / font size (Be Vietnam Pro, lowercase + digits)
+  maxCols: 6,
+  maxFont: 20,
+  minFont: 7,
+};
+
+const percentile = (sorted, p) => sorted[Math.floor(p * (sorted.length - 1))];
+
+// Largest font size (px) that shows ALL codes in the attendee panel as a multi-column
+// grid without scrolling. Columns are sized from the 90th-percentile code length, not
+// the max: the few longer codes are cut with an ellipsis instead of shrinking everyone.
 export function fitCodeGrid(codes, width = LIST_W, height = LIST_H) {
+  const g = CODE_GRID;
   const n = codes.length;
-  if (n === 0) return { fontSize: 18, cols: 1 };
-  const longest = Math.min(22, Math.max(...codes.map((c) => c.length)));
-  for (let f = 20; f >= 10; f--) {
-    const colW = longest * f * 0.6 + 22;
-    const cols = Math.max(1, Math.min(4, Math.floor(width / colW)));
+  const rowHOf = (f) => f * g.lineHeight + 2 * g.padY + g.gapY;
+  if (n === 0) return { fontSize: g.maxFont, cols: 1, rowH: rowHOf(g.maxFont) };
+  const lens = codes.map((c) => c.length).sort((a, b) => a - b);
+  const len = Math.max(1, percentile(lens, 0.9));
+  let best = null;
+  for (let f = g.maxFont; f >= g.minFont; f -= 0.5) {
+    const cellW = len * f * g.charW + 2 * g.padX;
+    const cols = Math.max(1, Math.min(g.maxCols, n, Math.floor((width + g.gapX) / (cellW + g.gapX))));
     const rows = Math.ceil(n / cols);
-    if (rows * (f * 1.32 + 8) <= height) return { fontSize: f, cols };
+    // The last row has no gap below it.
+    best = { fontSize: f, cols, rowH: rowHOf(f) };
+    if (rows * best.rowH - g.gapY <= height) return best;
   }
-  return { fontSize: 10, cols: Math.max(1, Math.min(4, Math.floor(width / (longest * 6 + 22)))) };
+  // Pathological input (hundreds of codes): smallest font, as many columns as allowed.
+  return { ...best, cols: Math.min(g.maxCols, n) };
 }
 
 function fireConfetti() {
@@ -118,7 +146,21 @@ export default function DrawPage() {
 
   const candidates = data?.candidates ?? [];
   const winners = useMemo(() => (data?.winners ?? []).map((w) => w.code), [data]);
-  const grid = useMemo(() => fitCodeGrid(candidates), [candidates]);
+  // Measure the real grid box (layout px of the unscaled stage) and fit into it.
+  const candRef = useRef(null);
+  const [listSize, setListSize] = useState({ w: LIST_W, h: LIST_H });
+  useLayoutEffect(() => {
+    const el = candRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = () => {
+      if (el.clientWidth > 0 && el.clientHeight > 0) setListSize({ w: el.clientWidth, h: el.clientHeight });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const grid = useMemo(() => fitCodeGrid(candidates, listSize.w, listSize.h), [candidates, listSize]);
   const noneLeft = data !== null && candidates.length === 0 && phase === 'idle';
 
   const onDraw = useCallback(async () => {
@@ -161,7 +203,14 @@ export default function DrawPage() {
           <h2>Người tham dự <span className="count">({candidates.length})</span></h2>
           <div
             className="draw-candidates"
-            style={{ '--code-fs': `${grid.fontSize}px`, '--code-cols': grid.cols }}
+            ref={candRef}
+            style={{
+              '--code-fs': `${grid.fontSize}px`,
+              '--code-cols': grid.cols,
+              '--code-lh': CODE_GRID.lineHeight,
+              '--code-pad': `${CODE_GRID.padY}px ${CODE_GRID.padX}px`,
+              '--code-gap': `${CODE_GRID.gapY}px ${CODE_GRID.gapX}px`,
+            }}
           >
             <CodeList codes={candidates} highlight={showResult ? code : null} />
           </div>

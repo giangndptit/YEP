@@ -138,7 +138,7 @@ button:disabled { opacity: .6; }
 
 .draw-stage {
   position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; overflow: clip;
-  display: grid; grid-template-columns: 460px 1fr 384px; gap: 24px; padding: 28px 32px;
+  display: grid; grid-template-columns: 500px 1fr 360px; gap: 24px; padding: 28px 32px;
 }
 .draw-panel {
   background: linear-gradient(180deg, rgba(11, 16, 53, .72), rgba(11, 16, 53, .5));
@@ -152,10 +152,11 @@ button:disabled { opacity: .6; }
 .draw-panel h2 .count { color: #fff; opacity: .8; font-weight: 600; }
 .draw-candidates { flex: 1; min-height: 0; overflow: hidden auto; }
 .draw-candidates .code-list {
-  display: grid; grid-template-columns: repeat(var(--code-cols, 3), minmax(0, 1fr)); gap: 6px 8px;
+  /* sizes come from CODE_GRID in DrawPage.jsx (fitCodeGrid relies on them) */
+  display: grid; grid-template-columns: repeat(var(--code-cols, 3), minmax(0, 1fr)); gap: var(--code-gap, 4px 6px);
 }
 .draw-candidates .code {
-  font-size: var(--code-fs, 14px); line-height: 1.32; padding: 3px 9px; border-radius: 8px;
+  font-size: var(--code-fs, 14px); line-height: var(--code-lh, 1.32); padding: var(--code-pad, 2px 6px); border-radius: 6px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(255, 255, 255, .08);
 }
 .draw-candidates .code.is-me { background: var(--gold); color: var(--navy); font-weight: 800; }
