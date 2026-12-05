@@ -32,6 +32,18 @@ npm run build && npm start
 
 Server Express phục vụ cả API lẫn `client/dist` tại `http://localhost:3000` (lắng nghe `0.0.0.0`).
 
+### Chạy bằng pm2 (server)
+
+```bash
+cp .env.example .env   # sửa PUBLIC_URL, ADMIN_SECRET
+npm ci && npm run build
+pm2 start ecosystem.config.cjs
+pm2 save && pm2 startup   # tự chạy lại khi reboot
+```
+
+Cập nhật code: `git pull && npm ci && npm run build && pm2 restart yep`.
+Luôn chạy đúng **1 process** (fork mode): toàn bộ trạng thái nằm trong bộ nhớ của process đó.
+
 ## Biến môi trường
 
 Cách dễ nhất: sao chép file mẫu rồi sửa giá trị. Server tự đọc `.env` ở thư mục gốc repo khi khởi động (biến đặt trong shell được ưu tiên hơn). File `.env` không được commit.
