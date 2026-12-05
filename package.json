@@ -1,0 +1,9 @@
+{
+  "name": "yep-lucky-draw",
+  "private": true,
+  "type": "module",
+  "workspaces": ["server"],
+  "scripts": {
+    "test": "npm test --workspaces --if-present"
+  }
+}
