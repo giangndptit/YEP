@@ -19,6 +19,22 @@ export async function createLottery(
       }),
     );
 
+  // Writes of different files are not atomic together: a crash between
+  // confirm()'s winners/pending writes or reset()'s checkins/pending writes can
+  // leave a pending that is already a winner or no longer checked in. Such a
+  // pending must never be confirmed (double winner / non-attendee winner).
+  async function sanitizePending() {
+    if (!pending) return;
+    const isWinner = winners.some((w) => w.code === pending.code);
+    const isCheckedIn = checkins.some((c) => c.code === pending.code);
+    if (isWinner || !isCheckedIn) {
+      pending = null;
+      await save(['pending']);
+    }
+  }
+
+  await sanitizePending();
+
   function candidates() {
     const won = new Set(winners.map((w) => w.code));
     return checkins.filter((c) => !won.has(c.code)).map((c) => c.code);
@@ -74,6 +90,7 @@ export async function createLottery(
     },
 
     async draw() {
+      await sanitizePending();
       if (pending) return { ok: false, error: 'PENDING_EXISTS', pending: snap(pending) };
       const cands = candidates();
       if (cands.length === 0) return { ok: false, error: 'NO_CANDIDATES' };
@@ -83,6 +100,7 @@ export async function createLottery(
     },
 
     async confirm() {
+      await sanitizePending();
       if (!pending) return { ok: false, error: 'NO_PENDING' };
       const winner = { code: pending.code, confirmedAt: now() };
       winners = [...winners, winner];

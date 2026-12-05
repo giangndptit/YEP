@@ -119,3 +119,66 @@ describe('lottery', () => {
     expect(lot.publicState().me).toBeNull();
   });
 });
+
+describe('lottery: crash-consistency of pending', () => {
+  async function seed(files) {
+    for (const [name, value] of Object.entries(files)) {
+      await fs.writeFile(path.join(dir, `${name}.json`), JSON.stringify(value));
+    }
+  }
+  const readJson = async (name) => JSON.parse(await fs.readFile(path.join(dir, `${name}.json`), 'utf8'));
+  const at = '2026-12-05T00:00:00.000Z';
+
+  it('on load drops a pending that is already a winner (crash after winners write) and persists', async () => {
+    await seed({
+      whitelist: ['nd.giang1', 'hm.trang'],
+      checkins: [{ code: 'nd.giang1', checkedInAt: at }, { code: 'hm.trang', checkedInAt: at }],
+      winners: [{ code: 'nd.giang1', confirmedAt: at }],
+      pending: { code: 'nd.giang1', drawnAt: at },
+    });
+    const lot = await createLottery(createStore(dir));
+    expect(lot.adminState().pending).toBeNull();
+    expect(await readJson('pending')).toBeNull();
+    expect(await lot.confirm()).toEqual({ ok: false, error: 'NO_PENDING' });
+    expect(lot.adminState().winners.map((w) => w.code)).toEqual(['nd.giang1']);
+  });
+
+  it('on load drops a pending whose code is not checked in (crash after checkins reset) and persists', async () => {
+    await seed({
+      whitelist: ['nd.giang1'],
+      checkins: [],
+      winners: [],
+      pending: { code: 'nd.giang1', drawnAt: at },
+    });
+    const lot = await createLottery(createStore(dir));
+    expect(lot.adminState().pending).toBeNull();
+    expect(await readJson('pending')).toBeNull();
+  });
+
+  it('keeps a valid pending on load', async () => {
+    await seed({
+      whitelist: ['nd.giang1'],
+      checkins: [{ code: 'nd.giang1', checkedInAt: at }],
+      winners: [],
+      pending: { code: 'nd.giang1', drawnAt: at },
+    });
+    const lot = await createLottery(createStore(dir));
+    expect(lot.adminState().pending.code).toBe('nd.giang1');
+  });
+
+  it('draw() and confirm() never produce a double winner from a stale pending', async () => {
+    const lot = await make({ randomInt: () => 0 });
+    await lot.checkin('nd.giang1');
+    await lot.checkin('hm.trang');
+    await lot.draw();
+    await lot.confirm();
+    // simulate an in-memory inconsistency: winners already contains the pending code
+    await seed({ pending: { code: 'nd.giang1', drawnAt: at } });
+    const lot2 = await createLottery(createStore(dir), { randomInt: () => 0 });
+    const d = await lot2.draw();
+    expect(d.ok).toBe(true);
+    expect(d.pending.code).toBe('hm.trang');
+    await lot2.confirm();
+    expect(lot2.adminState().winners.map((w) => w.code)).toEqual(['nd.giang1', 'hm.trang']);
+  });
+});
