@@ -101,6 +101,16 @@ describe('lottery', () => {
     expect(lot.adminState().checkins).toEqual([]);
   });
 
+  it('reset checkins also clears pending', async () => {
+    const lot = await make({ randomInt: () => 0 });
+    await lot.checkin('nd.giang1');
+    await lot.draw();
+    expect(lot.adminState().pending).not.toBeNull();
+    await lot.reset({ checkins: true });
+    expect(lot.adminState().pending).toBeNull();
+    expect(await lot.confirm()).toEqual({ ok: false, error: 'NO_PENDING' });
+  });
+
   it('publicState me', async () => {
     const lot = await make();
     await lot.checkin('nd.giang1');

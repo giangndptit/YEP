@@ -95,14 +95,15 @@ export async function createLottery(
       const names = [];
       if (rc) {
         checkins = [];
-        names.push('checkins');
+        pending = null;
+        names.push('checkins', 'pending');
       }
       if (rw) {
         winners = [];
         pending = null;
         names.push('winners', 'pending');
       }
-      await save(names);
+      await save([...new Set(names)]);
     },
   };
 }
