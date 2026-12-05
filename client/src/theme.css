@@ -16,6 +16,7 @@ body {
 }
 .page { max-width: 480px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 16px; }
 .hero { text-align: center; padding: 16px 0 8px; }
+.hero-logo { display: block; height: 28px; max-width: 60%; object-fit: contain; margin: 0 auto 12px; }
 .eyebrow { margin: 0; letter-spacing: .2em; font-weight: 800; color: var(--gold); font-size: .85rem; }
 .title { margin: 6px 0 0; font-size: 1.7rem; font-weight: 800; }
 .card {
@@ -184,6 +185,7 @@ button:disabled { opacity: .6; }
 .draw-center { display: grid; grid-template-rows: auto 1fr 112px auto; min-width: 0; min-height: 0; }
 .draw-title { text-align: center; }
 .draw-title img { max-height: 150px; max-width: 100%; }
+.draw-title img.draw-logo { display: block; height: 34px; max-width: 40%; object-fit: contain; margin: 0 auto 8px; }
 .draw-eyebrow { margin: 0; letter-spacing: .32em; font-size: 16px; font-weight: 700; color: #c9d2ff; opacity: .85; }
 .draw-title h1 {
   margin: 4px 0 0; font-size: 64px; line-height: 1.05; font-weight: 800; letter-spacing: .04em;

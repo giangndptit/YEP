@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { usePolling } from '../hooks/usePolling.js';
 import CodeList from '../components/CodeList.jsx';
+import { useOptionalImage } from '../hooks/useOptionalImage.js';
 import WinnerList from '../components/WinnerList.jsx';
 
 const KEY = 'yep.myCode';
@@ -18,6 +19,7 @@ export default function CheckinPage() {
   const [input, setInput] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const hasLogo = useOptionalImage('/assets/logo.png');
 
   // Ref so refresh() right after a check-in already asks about the new code.
   const codeRef = useRef(myCode);
@@ -64,6 +66,7 @@ export default function CheckinPage() {
   return (
     <main className="page">
       <header className="hero">
+        {hasLogo && <img className="hero-logo" src="/assets/logo.png" alt="Samsung SDS" />}
         <p className="eyebrow">YEAR END PARTY 2026</p>
         <h1 className="title">Solution Dev Group</h1>
       </header>

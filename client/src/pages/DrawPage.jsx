@@ -8,6 +8,7 @@ import { useDrawSequence } from '../draw/useDrawSequence.js';
 import { buildBallSet } from '../draw/balls.js';
 import { createDrawMusic } from '../draw/sound.js';
 import { isLiteMode } from '../draw/quality.js';
+import { useOptionalImage } from '../hooks/useOptionalImage.js';
 
 const LotteryScene = lazy(() => import('../draw/LotteryScene.jsx'));
 
@@ -17,18 +18,6 @@ const STAGE_H = 1080;
 // .draw-left panel content box at 1920×1080 (see theme.css .draw-stage / .draw-panel).
 export const LIST_W = 430;
 export const LIST_H = 900;
-
-// Probe an optional image; resolves to true only if it really is an image.
-function useOptionalImage(url) {
-  const [ok, setOk] = useState(false);
-  useEffect(() => {
-    const img = new Image();
-    img.onload = () => setOk(img.naturalWidth > 0);
-    img.onerror = () => setOk(false);
-    img.src = url;
-  }, [url]);
-  return ok;
-}
 
 // Scale the fixed 1920×1080 stage to fit the viewport.
 function useStageScale() {
@@ -107,6 +96,7 @@ export default function DrawPage() {
   const onDegrade = useCallback(() => setDegraded(true), []);
   const hasBg = useOptionalImage('/assets/bg-draw.jpg');
   const hasTitle = useOptionalImage('/assets/title.png');
+  const hasLogo = useOptionalImage('/assets/logo.png');
   const { data, refresh } = usePolling(api.adminState, 5000);
   const seq = useDrawSequence({ draw: api.draw, confirm: api.confirm });
   const { phase, code, timeline, droppedCount, error, requesting } = seq;
@@ -225,11 +215,12 @@ export default function DrawPage() {
 
         <main className="draw-center">
           <header className="draw-title">
+            {hasLogo && <img className="draw-logo" src="/assets/logo.png" alt="Samsung SDS" />}
             {hasTitle ? (
               <img src="/assets/title.png" alt="Year End Party 2026 — Solution Dev Group Lucky Draw" />
             ) : (
               <>
-                <p className="draw-eyebrow">SAMSUNG SDS · SOLUTION DEV GROUP</p>
+                <p className="draw-eyebrow">{hasLogo ? 'SOLUTION DEV GROUP' : 'SAMSUNG SDS · SOLUTION DEV GROUP'}</p>
                 <h1>YEAR END PARTY 2026</h1>
                 <p className="draw-sub">Lucky Draw</p>
               </>

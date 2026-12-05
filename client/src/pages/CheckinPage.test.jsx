@@ -111,4 +111,24 @@ describe('CheckinPage', () => {
     expect(me).toHaveClass('is-me');
     expect(api.state).toHaveBeenCalledWith('nd.giang1');
   });
+
+  it('shows the logo only when /assets/logo.png exists', async () => {
+    renderPage();
+    await screen.findByRole('button', { name: 'Điểm danh' });
+    expect(screen.queryByAltText('Samsung SDS')).toBeNull(); // jsdom never loads images
+  });
+
+  it('renders /assets/logo.png in the header when it loads', async () => {
+    vi.stubGlobal('Image', class {
+      set src(v) { this.naturalWidth = 100; setTimeout(() => this.onload()); }
+    });
+    try {
+      renderPage();
+      const logo = await screen.findByAltText('Samsung SDS');
+      expect(logo).toHaveAttribute('src', '/assets/logo.png');
+      expect(logo.closest('header')).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

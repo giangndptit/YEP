@@ -108,3 +108,24 @@ describe('DrawPage lite mode', () => {
     expect(container.querySelector('.draw-root')).not.toHaveClass('is-lite');
   });
 });
+
+describe('DrawPage logo', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.adminState.mockResolvedValue(state);
+  });
+
+  it('renders /assets/logo.png in the header when it loads', async () => {
+    vi.stubGlobal('Image', class {
+      set src(v) { this.naturalWidth = v.includes('logo') ? 100 : 0; setTimeout(() => (this.naturalWidth ? this.onload() : this.onerror())); }
+    });
+    try {
+      render(<DrawPage />);
+      const logo = await screen.findByAltText('Samsung SDS');
+      expect(logo).toHaveAttribute('src', '/assets/logo.png');
+      expect(logo.closest('header')).toHaveClass('draw-title');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
