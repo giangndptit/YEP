@@ -57,18 +57,22 @@ export function useDrawSequence({ draw, confirm, now = () => performance.now() }
     });
   }, [clearTimers]);
 
+  // Resolves true when the draw left 'idle' (effect started or pending result resumed),
+  // false when it was ignored or failed, so callers can undo side effects such as music.
   const start = useCallback(async () => {
-    if (busy.current || phaseRef.current !== 'idle') return;
+    if (busy.current || phaseRef.current !== 'idle') return false;
     busy.current = true;
     setError(null);
     try {
       const res = await deps.current.draw();
       run(res.pending.code);
+      return true;
     } catch (err) {
       busy.current = false;
       const body = err?.body;
       if (body?.error === 'PENDING_EXISTS' && body.pending?.code) {
         resumePending(body.pending.code);
+        return true;
       } else if (body?.error === 'NO_CANDIDATES') {
         setState(IDLE);
         setError(NO_CANDIDATES_MSG);
@@ -76,6 +80,7 @@ export function useDrawSequence({ draw, confirm, now = () => performance.now() }
         setState(IDLE);
         setError(DRAW_FAILED_MSG);
       }
+      return false;
     }
   }, [run, resumePending]);
 

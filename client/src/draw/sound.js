@@ -20,7 +20,7 @@ export function createDrawMusic() {
   let master = null;
   let drawAudio = null;
   let winAudio = null;
-  let playing = false;
+  let playing = null; // 'file' | 'synth' | null: the branch start() actually took
   let loopTimer = null;
   let loopGain = null;
   let nextNoteTime = 0;
@@ -186,9 +186,9 @@ export function createDrawMusic() {
     // Must be called from a user gesture (the QUAY SỐ click) to satisfy autoplay policy.
     start() {
       if (playing) return;
-      playing = true;
       audioCtx(); // unlock Web Audio inside the gesture even when mp3s are used
-      if (drawAudio) {
+      playing = drawAudio ? 'file' : 'synth';
+      if (playing === 'file') {
         if (fadeTimer) clearInterval(fadeTimer);
         fadeTimer = null;
         drawAudio.currentTime = 0;
@@ -206,8 +206,9 @@ export function createDrawMusic() {
     },
     stop() {
       if (!playing) return;
-      playing = false;
-      if (drawAudio) {
+      const branch = playing;
+      playing = null;
+      if (branch === 'file') {
         const a = drawAudio;
         let v = a.volume;
         if (fadeTimer) clearInterval(fadeTimer);

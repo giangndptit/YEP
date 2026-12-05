@@ -121,10 +121,12 @@ export default function DrawPage() {
   const grid = useMemo(() => fitCodeGrid(candidates), [candidates]);
   const noneLeft = data !== null && candidates.length === 0 && phase === 'idle';
 
-  const onDraw = useCallback(() => {
+  const onDraw = useCallback(async () => {
     if (phase !== 'idle' || candidates.length === 0) return;
     music.start(); // inside the click handler: allowed by autoplay policy
-    seq.start();
+    // A failed draw leaves the phase at 'idle', so the phase effect never fires: stop here.
+    const started = await seq.start();
+    if (!started) music.stop();
   }, [phase, candidates.length, music, seq]);
 
   const onConfirm = useCallback(async () => {

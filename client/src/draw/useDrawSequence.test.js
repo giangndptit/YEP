@@ -103,6 +103,24 @@ describe('useDrawSequence', () => {
     expect(result.current.droppedCount).toBe(0);
   });
 
+  it('start() resolves whether the draw left idle', async () => {
+    const draw = vi.fn()
+      .mockRejectedValueOnce(new ApiError(500, { error: 'INTERNAL' }))
+      .mockRejectedValueOnce(new ApiError(409, { error: 'NO_CANDIDATES' }))
+      .mockResolvedValueOnce({ pending: { code: 'hm.trang', drawnAt: 1 } });
+    const { result } = setup({ draw, confirm: vi.fn() });
+    let r;
+    await act(async () => { r = await result.current.start(); });
+    expect(r).toBe(false);
+    expect(result.current.phase).toBe('idle');
+    expect(result.current.error).toBe('Không thể quay số, vui lòng thử lại');
+    await act(async () => { r = await result.current.start(); });
+    expect(r).toBe(false);
+    await act(async () => { r = await result.current.start(); });
+    expect(r).toBe(true);
+    expect(result.current.phase).toBe('spinning');
+  });
+
   it('ignores start() while a draw is in progress', async () => {
     const draw = vi.fn().mockResolvedValue({ pending: { code: 'hm.trang', drawnAt: 1 } });
     const { result } = setup({ draw, confirm: vi.fn() });
