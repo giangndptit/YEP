@@ -6,11 +6,16 @@ export function usePolling(fn, intervalMs) {
   const fnRef = useRef(fn);
   fnRef.current = fn;
   const alive = useRef(true);
+  const seq = useRef(0); // id of the latest request issued
+  const applied = useRef(0); // id of the newest response applied
 
   const refresh = useCallback(async () => {
+    const id = ++seq.current;
     try {
       const d = await fnRef.current();
-      if (!alive.current) return;
+      // Drop responses that arrive after a newer one (slow poll overtaken by a refresh).
+      if (!alive.current || id < applied.current) return;
+      applied.current = id;
       setData(d);
       setError(null);
     } catch (e) {

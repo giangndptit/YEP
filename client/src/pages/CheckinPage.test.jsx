@@ -81,4 +81,34 @@ describe('CheckinPage', () => {
     const section = screen.getByRole('heading', { name: 'Người trúng thưởng' }).closest('section');
     await waitFor(() => expect(section).toHaveTextContent('hm.trang'));
   });
+
+  it('old poll data for code A must not wipe a fresh check-in of B', async () => {
+    localStorage.setItem('yep.myCode', 'a.old');
+    const oldA = { checkins: [], winners: [], me: { code: 'a.old', checkedIn: false } };
+    // Data about A keeps arriving (slow/in-flight polls); B's own state never arrives.
+    api.state.mockImplementation((code) => (code === 'b.new' ? new Promise(() => {}) : Promise.resolve(oldA)));
+    api.checkin.mockResolvedValue({ code: 'b.new' });
+    renderPage();
+    await userEvent.type(await screen.findByLabelText(/Mã nhân viên/), 'b.new');
+    await userEvent.click(screen.getByRole('button', { name: 'Điểm danh' }));
+    expect(await screen.findByText('b.new', { selector: 'strong' })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(localStorage.getItem('yep.myCode')).toBe('b.new');
+    expect(screen.queryByRole('button', { name: 'Điểm danh' })).not.toBeInTheDocument();
+  });
+
+  it('refreshes right after a successful check-in so my highlight shows immediately', async () => {
+    api.state.mockImplementation((code) => Promise.resolve(
+      code === 'nd.giang1'
+        ? { checkins: ['hm.trang', 'nd.giang1'], winners: [], me: { code: 'nd.giang1', checkedIn: true } }
+        : { checkins: ['hm.trang'], winners: [], me: null },
+    ));
+    api.checkin.mockResolvedValue({ code: 'nd.giang1' });
+    renderPage();
+    await userEvent.type(await screen.findByLabelText(/Mã nhân viên/), 'nd.giang1');
+    await userEvent.click(screen.getByRole('button', { name: 'Điểm danh' }));
+    const me = await screen.findByText('nd.giang1', { selector: 'li' }, { timeout: 1500 });
+    expect(me).toHaveClass('is-me');
+    expect(api.state).toHaveBeenCalledWith('nd.giang1');
+  });
 });

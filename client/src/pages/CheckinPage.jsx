@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api.js';
 import { usePolling } from '../hooks/usePolling.js';
 import CodeList from '../components/CodeList.jsx';
@@ -19,14 +19,20 @@ export default function CheckinPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const { data } = usePolling(() => api.state(myCode || undefined), 4000);
+  // Ref so refresh() right after a check-in already asks about the new code.
+  const codeRef = useRef(myCode);
+  codeRef.current = myCode;
+  const { data, refresh } = usePolling(() => api.state(codeRef.current || undefined), 4000);
 
   // Server says this stored code is not checked in (e.g. after a reset): drop it.
-  const stale = myCode && data && data.me && !data.me.checkedIn;
-  if (stale) {
+  // Only trust data that is about *this* code: an older poll for another code
+  // (still in flight or not yet replaced) must not wipe a fresh check-in.
+  const stale = Boolean(myCode && data?.me && data.me.code === myCode && !data.me.checkedIn);
+  useEffect(() => {
+    if (!stale) return;
     localStorage.removeItem(KEY);
     setMyCode(null);
-  }
+  }, [stale]);
 
   async function submit(e) {
     e.preventDefault();
@@ -41,7 +47,9 @@ export default function CheckinPage() {
       const r = await api.checkin(code);
       const saved = r?.code ?? code;
       localStorage.setItem(KEY, saved);
+      codeRef.current = saved;
       setMyCode(saved);
+      refresh(); // show my highlighted chip now, not at the next poll
     } catch (err) {
       const key = err instanceof ApiError ? err.body?.error : null;
       setError(MESSAGES[key] ?? GENERIC);
