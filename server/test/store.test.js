@@ -45,4 +45,21 @@ describe('store', () => {
     await good;
     expect(await store.read('x', [])).toEqual([7]);
   });
+
+  it.each([
+    ['empty', ''],
+    ['corrupt', '[{"code": "nd.gi'],
+  ])('%s JSON file -> clear bilingual error naming the file, data left untouched', async (_label, content) => {
+    const target = path.join(dir, 'checkins.json');
+    await fs.writeFile(target, content);
+    const store = createStore(dir);
+    const err = await store.read('checkins', []).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.code).toBe('YEP_CORRUPT_DATA');
+    expect(err.message).toContain(target);
+    expect(err.message).toMatch(/không đọc được/i);
+    expect(err.message).toMatch(/not valid JSON/i);
+    expect(err.message).toMatch(/delete/i);
+    expect(await fs.readFile(target, 'utf8')).toBe(content);
+  });
 });

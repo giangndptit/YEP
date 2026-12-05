@@ -9,7 +9,14 @@ const dataDir = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path
 const dist = path.resolve(root, '../client/dist');
 const staticDir = fs.existsSync(dist) ? dist : undefined;
 
-const app = await createApp({ dataDir, staticDir });
+let app;
+try {
+  app = await createApp({ dataDir, staticDir });
+} catch (err) {
+  if (err.code !== 'YEP_CORRUPT_DATA') throw err;
+  console.error(`\n${err.message}\n`);
+  process.exit(1);
+}
 app.listen(port, '0.0.0.0', () => {
   console.log(`YEP lucky draw listening on http://0.0.0.0:${port} (data: ${dataDir})`);
 });

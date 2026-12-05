@@ -6,10 +6,26 @@ export function createStore(dataDir) {
   let chain = Promise.resolve();
 
   async function read(name, fallback) {
+    const target = file(name);
+    let text;
     try {
-      return JSON.parse(await fs.readFile(file(name), 'utf8'));
+      text = await fs.readFile(target, 'utf8');
     } catch (err) {
       if (err.code === 'ENOENT') return fallback;
+      throw err;
+    }
+    try {
+      return JSON.parse(text);
+    } catch (cause) {
+      const err = new Error(
+        `File dữ liệu không đọc được (JSON hỏng hoặc rỗng): ${target}\n` +
+          `  → Sửa lại nội dung file (khôi phục từ bản sao lưu), hoặc xoá file này nếu chấp nhận mất dữ liệu của nó, rồi khởi động lại server.\n` +
+          `Data file is not valid JSON (corrupt or empty): ${target}\n` +
+          `  → Fix its content (restore from a backup), or delete this file if losing its data is acceptable, then restart the server.\n` +
+          `  (${cause.message})`,
+      );
+      err.code = 'YEP_CORRUPT_DATA';
+      err.file = target;
       throw err;
     }
   }
