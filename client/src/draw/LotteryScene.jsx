@@ -4,6 +4,7 @@ import { Environment, Lightformer, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { createSim, stepSim, removeBall } from './physics.js';
 import { assignDrops } from './balls.js';
+import { carryOverStates } from './carryOver.js';
 
 // ---------- layout (world units) ----------
 const CAGE_C = new THREE.Vector3(0, 0.55, 0);
@@ -367,31 +368,10 @@ function Balls({ balls, phase, code, timeline, droppedOrder, halfW }) {
     const oldStates = states.current;
     const keys = ballKeys(balls);
     const sim = createSim(balls, { radius: CAGE_R, ballRadius: BALL_R });
-    const byKey = new Map();
-    if (oldSim) {
-      for (const b of oldSim.balls) byKey.set(oldKeys.get(b.id), b);
-    }
-    const newStates = new Map();
-    const tmp = new THREE.Vector3();
-    for (const b of sim.balls) {
-      const key = keys.get(b.id);
-      const prev = byKey.get(key);
-      if (prev) {
-        b.pos = prev.pos.slice();
-        b.vel = prev.vel.slice();
-      }
-      // carry over balls that were out of the cage (in the trough / mid-flight)
-      let carried = null;
-      for (const [oid, st] of oldStates) {
-        if (oldKeys.get(oid) === key && st.mode !== 'cage') carried = st;
-      }
-      if (carried) {
-        removeBall(sim, b.id);
-        newStates.set(b.id, carried);
-      } else {
-        newStates.set(b.id, { mode: 'cage', radius: BALL_R, pos: simToWorld(b.pos, tmp).clone() });
-      }
-    }
+    const newStates = carryOverStates({
+      sim, keys, oldSim, oldKeys, oldStates,
+      makeCageState: (b) => ({ mode: 'cage', radius: BALL_R, pos: simToWorld(b.pos, new THREE.Vector3()) }),
+    });
     simRef.current = sim;
     keysRef.current = keys;
     states.current = newStates;

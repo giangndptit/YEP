@@ -138,7 +138,10 @@ export default function DrawPage() {
   useEffect(() => {
     if (code) setBallCode(code);
   }, [code]);
-  const balls = useMemo(() => buildBallSet(code ?? ballCode), [code, ballCode]);
+  // Keyed on the effective string so confirm (code → null, same ballCode) and the
+  // setBallCode echo do not rebuild the ball set / physics needlessly.
+  const ballSetCode = code ?? ballCode;
+  const balls = useMemo(() => buildBallSet(ballSetCode), [ballSetCode]);
   const droppedOrder = useMemo(
     () => (timeline ? timeline.drops.slice(0, droppedCount).map((d) => d.index) : []),
     [timeline, droppedCount],

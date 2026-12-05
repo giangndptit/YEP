@@ -165,7 +165,7 @@ button:disabled { opacity: .6; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(255, 255, 255, .08);
 }
 .draw-candidates .code.is-me { background: var(--gold); color: var(--navy); font-weight: 800; }
-.draw-winners { flex: 1; min-height: 0; overflow: auto; }
+.draw-winners { flex: 1; min-height: 0; overflow: hidden auto; } /* slide-in transform must not add a horizontal scrollbar */
 .draw-winners .winner-list { gap: 10px; }
 .draw-winners .winner-list li {
   font-size: 22px; padding: 8px 12px; border-radius: 12px;
