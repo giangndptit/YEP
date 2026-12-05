@@ -56,7 +56,7 @@ Thả file vào `client/public/assets/`; file nào thiếu thì app tự dùng g
 - `title.png` — tiêu đề trên màn hình quay số
 - `logo.png` — logo (hiện nhỏ ở đầu màn `/draw` và trang điện thoại `/`)
 - `music/draw.mp3` — nhạc nền, tự phát lặp khi mở `/draw` và to lên khi quay
-- `music/win.mp3` — nhạc khi có kết quả (hiện dùng "Medieval show fanfare announcement" của Mixkit, Mixkit Sound Effects Free License)
+- `music/win.mp3` — nhạc khi có kết quả
 
 **Build lại sau khi thêm asset** (`npm run build`) rồi restart server.
 
