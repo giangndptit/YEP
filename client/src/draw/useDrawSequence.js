@@ -14,6 +14,7 @@ const IDLE = { phase: 'idle', code: null, timeline: null, droppedCount: 0, start
 export function useDrawSequence({ draw, confirm, now = () => performance.now() }) {
   const [state, setState] = useState(IDLE);
   const [error, setError] = useState(null);
+  const [requesting, setRequesting] = useState(false); // draw() request in flight
   const timers = useRef([]);
   const busy = useRef(false);
   const phaseRef = useRef('idle');
@@ -58,16 +59,20 @@ export function useDrawSequence({ draw, confirm, now = () => performance.now() }
   }, [clearTimers]);
 
   // Resolves true when the draw left 'idle' (effect started or pending result resumed),
-  // false when it was ignored or failed, so callers can undo side effects such as music.
+  // false when the request failed (callers undo side effects such as music), and
+  // undefined when the call was ignored because a draw is already in progress.
   const start = useCallback(async () => {
-    if (busy.current || phaseRef.current !== 'idle') return false;
+    if (busy.current || phaseRef.current !== 'idle') return undefined;
     busy.current = true;
     setError(null);
+    setRequesting(true);
     try {
       const res = await deps.current.draw();
+      setRequesting(false);
       run(res.pending.code);
       return true;
     } catch (err) {
+      setRequesting(false);
       busy.current = false;
       const body = err?.body;
       if (body?.error === 'PENDING_EXISTS' && body.pending?.code) {
@@ -105,5 +110,5 @@ export function useDrawSequence({ draw, confirm, now = () => performance.now() }
     }
   }, [clearTimers]);
 
-  return { ...state, error, start, confirmResult, resumePending };
+  return { ...state, error, requesting, start, confirmResult, resumePending };
 }

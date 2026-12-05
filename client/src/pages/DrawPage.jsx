@@ -77,7 +77,7 @@ export default function DrawPage() {
   const hasTitle = useOptionalImage('/assets/title.png');
   const { data, refresh } = usePolling(api.adminState, 5000);
   const seq = useDrawSequence({ draw: api.draw, confirm: api.confirm });
-  const { phase, code, timeline, droppedCount, error } = seq;
+  const { phase, code, timeline, droppedCount, error, requesting } = seq;
 
   const music = useMemo(() => createDrawMusic(), []);
   useEffect(() => () => music.stop(), [music]);
@@ -122,12 +122,13 @@ export default function DrawPage() {
   const noneLeft = data !== null && candidates.length === 0 && phase === 'idle';
 
   const onDraw = useCallback(async () => {
-    if (phase !== 'idle' || candidates.length === 0) return;
+    if (phase !== 'idle' || requesting || candidates.length === 0) return;
     music.start(); // inside the click handler: allowed by autoplay policy
     // A failed draw leaves the phase at 'idle', so the phase effect never fires: stop here.
+    // Only an explicit false (failure) stops it; undefined means "ignored, a draw is running".
     const started = await seq.start();
-    if (!started) music.stop();
-  }, [phase, candidates.length, music, seq]);
+    if (started === false) music.stop();
+  }, [phase, requesting, candidates.length, music, seq]);
 
   const onConfirm = useCallback(async () => {
     await seq.confirmResult();
@@ -206,7 +207,7 @@ export default function DrawPage() {
               <button
                 className="draw-btn"
                 onClick={onDraw}
-                disabled={phase !== 'idle' || candidates.length === 0}
+                disabled={phase !== 'idle' || requesting || candidates.length === 0}
               >
                 QUAY SỐ
               </button>

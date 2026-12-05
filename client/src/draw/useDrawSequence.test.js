@@ -121,6 +121,23 @@ describe('useDrawSequence', () => {
     expect(result.current.phase).toBe('spinning');
   });
 
+  it('exposes requesting while draw() is in flight and ignores repeat starts', async () => {
+    let resolveDraw;
+    const draw = vi.fn(() => new Promise((r) => { resolveDraw = r; }));
+    const { result } = setup({ draw, confirm: vi.fn() });
+    let first;
+    act(() => { first = result.current.start(); });
+    expect(result.current.requesting).toBe(true);
+    let second;
+    await act(async () => { second = await result.current.start(); });
+    expect(second).toBeUndefined();
+    await act(async () => { resolveDraw({ pending: { code: 'hm.trang', drawnAt: 1 } }); await first; });
+    expect(await first).toBe(true);
+    expect(result.current.requesting).toBe(false);
+    expect(result.current.phase).toBe('spinning');
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores start() while a draw is in progress', async () => {
     const draw = vi.fn().mockResolvedValue({ pending: { code: 'hm.trang', drawnAt: 1 } });
     const { result } = setup({ draw, confirm: vi.fn() });

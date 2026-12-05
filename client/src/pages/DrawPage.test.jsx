@@ -52,4 +52,21 @@ describe('DrawPage music', () => {
     expect(music.start).toHaveBeenCalledTimes(1);
     expect(music.stop).not.toHaveBeenCalled();
   });
+
+  it('ignores repeat clicks while the draw request is in flight', async () => {
+    let resolveDraw;
+    api.draw.mockReturnValue(new Promise((r) => { resolveDraw = r; }));
+    const user = userEvent.setup();
+    render(<DrawPage />);
+    const btn = await screen.findByRole('button', { name: 'QUAY SỐ' });
+    await waitFor(() => expect(btn).toBeEnabled());
+    await user.click(btn);
+    expect(btn).toBeDisabled();
+    await user.click(btn);
+    resolveDraw({ pending: { code: 'a1', drawnAt: 1 } });
+    await screen.findByText('Đang quay…');
+    expect(api.draw).toHaveBeenCalledTimes(1);
+    expect(music.start).toHaveBeenCalledTimes(1);
+    expect(music.stop).not.toHaveBeenCalled();
+  });
 });
