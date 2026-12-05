@@ -32,7 +32,16 @@ npm run build && npm start
 
 Server Express phục vụ cả API lẫn `client/dist` tại `http://localhost:3000` (lắng nghe `0.0.0.0`).
 
-### Chạy bằng pm2 (server)
+### Deploy nhanh lên server (nginx + pm2 + Cloudflare Flexible)
+
+```bash
+git clone git@github.com:giangndptit/YEP.git && cd YEP && ./deploy.sh
+```
+
+Script tự tạo `.env` (PORT=9999, PUBLIC_URL, ADMIN_SECRET ngẫu nhiên), build, ghi config nginx
+cho `sdg-yep-2026.gdcv.site` → `127.0.0.1:9999`, rồi chạy bằng pm2. Cập nhật: `git pull && ./deploy.sh`.
+
+### Chạy bằng pm2 thủ công
 
 ```bash
 cp .env.example .env   # sửa PUBLIC_URL, ADMIN_SECRET
