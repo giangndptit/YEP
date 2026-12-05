@@ -73,12 +73,17 @@ export function useDrawSequence({ draw, confirm, now = () => performance.now() }
       return true;
     } catch (err) {
       setRequesting(false);
-      busy.current = false;
       const body = err?.body;
       if (body?.error === 'PENDING_EXISTS' && body.pending?.code) {
-        resumePending(body.pending.code);
+        // The admin clicked QUAY SỐ but the server already holds a pending result —
+        // typically from this tab's own draw whose response was lost/timed out.
+        // Replay the full effect for that same code (spec §6.1 forbids drawing a
+        // new person, not replaying the show). Instant resume is first-load only.
+        run(body.pending.code);
         return true;
-      } else if (body?.error === 'NO_CANDIDATES') {
+      }
+      busy.current = false;
+      if (body?.error === 'NO_CANDIDATES') {
         setState(IDLE);
         setError(NO_CANDIDATES_MSG);
       } else {
@@ -87,7 +92,7 @@ export function useDrawSequence({ draw, confirm, now = () => performance.now() }
       }
       return false;
     }
-  }, [run, resumePending]);
+  }, [run]);
 
   const confirmResult = useCallback(async () => {
     if (busy.current || phaseRef.current !== 'awaitingConfirm') return;

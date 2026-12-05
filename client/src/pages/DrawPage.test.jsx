@@ -53,6 +53,23 @@ describe('DrawPage music', () => {
     expect(music.stop).not.toHaveBeenCalled();
   });
 
+  it('replays the full effect with music when QUAY SỐ finds an existing pending', async () => {
+    api.draw.mockRejectedValue(new ApiError(409, { error: 'PENDING_EXISTS', pending: { code: 'a1', drawnAt: 1 } }));
+    await clickDraw();
+    await screen.findByText('Đang quay…');
+    expect(screen.queryByRole('button', { name: 'XÁC NHẬN KẾT QUẢ' })).toBeNull();
+    expect(music.start).toHaveBeenCalledTimes(1);
+    expect(music.stop).not.toHaveBeenCalled();
+  });
+
+  it('a timed-out draw re-enables QUAY SỐ, stops the music and shows an error', async () => {
+    api.draw.mockRejectedValue(new ApiError(0, { error: 'TIMEOUT' }));
+    await clickDraw();
+    await waitFor(() => expect(music.stop).toHaveBeenCalled());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể quay số');
+    expect(screen.getByRole('button', { name: 'QUAY SỐ' })).toBeEnabled();
+  });
+
   it('ignores repeat clicks while the draw request is in flight', async () => {
     let resolveDraw;
     api.draw.mockReturnValue(new Promise((r) => { resolveDraw = r; }));

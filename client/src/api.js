@@ -9,23 +9,38 @@ export class ApiError extends Error {
 
 const TOKEN_KEY = 'yep.adminToken';
 
-async function request(method, url, body, { admin = false } = {}) {
+// A hung request (lost response on venue Wi-Fi) must become a normal failure,
+// not a button that stays disabled forever.
+export const REQUEST_TIMEOUT_MS = 8000;
+
+async function request(method, url, body, { admin = false, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (admin) {
     const token = localStorage.getItem(TOKEN_KEY);
     if (token) headers.Authorization = `Bearer ${token}`;
   }
-  const res = await fetch(url, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res;
   let data = null;
   try {
-    data = await res.json();
-  } catch {
-    data = null;
+    res = await fetch(url, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+  } catch (err) {
+    if (controller.signal.aborted) throw new ApiError(0, { error: 'TIMEOUT' });
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
   if (!res.ok) {
     if (admin && res.status === 401) {
