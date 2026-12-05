@@ -4,7 +4,7 @@ Web app quay số may mắn cho tiệc cuối năm: nhân viên điểm danh b�
 
 - `/` — trang điểm danh (điện thoại)
 - `/login` → `/admin` — quản trị (whitelist, QR, reset)
-- `/draw` — màn hình quay số (trình chiếu)
+- `/draw` — màn hình quay số (trình chiếu); `/draw?lite` — chế độ nhẹ cho laptop yếu (xem bên dưới)
 
 ## Yêu cầu
 
@@ -41,7 +41,9 @@ Server Express phục vụ cả API lẫn `client/dist` tại `http://localhost:
 | `PUBLIC_URL` | (không đặt) | URL hiển thị trong mã QR ở `/admin`; nếu không đặt sẽ dùng địa chỉ đang mở trình duyệt. Nên đặt thành `http://<IP-LAN>:3000` |
 | `ADMIN_SECRET` | ngẫu nhiên mỗi lần khởi động | Khóa ký token đăng nhập admin |
 
-Tài khoản admin cố định trong code: `poorcoder` / `poorcoder`. Nếu không đặt `ADMIN_SECRET`, mỗi lần restart server admin phải đăng nhập lại (token hết hiệu lực).
+Tài khoản admin cố định trong code: `poorcoder` / `poorcoder`.
+
+**Token đăng nhập admin hết hạn sau 24 giờ**, và nếu không đặt `ADMIN_SECRET` thì mọi token mất hiệu lực mỗi khi restart server. Vì vậy vào **ngày sự kiện**: chạy server với `ADMIN_SECRET` cố định, rồi **đăng nhập lại** `/login` trên máy chiếu trước giờ quay (đừng dùng phiên đăng nhập từ hôm trước).
 
 Ví dụ: `PUBLIC_URL=http://192.168.1.50:3000 ADMIN_SECRET=chuoi-bi-mat npm start`
 
@@ -52,22 +54,29 @@ Thả file vào `client/public/assets/`; file nào thiếu thì app tự dùng g
 - `bg-draw.jpg` — nền màn hình quay số
 - `bg-mobile.jpg` — nền trang điểm danh trên điện thoại
 - `title.png` — tiêu đề trên màn hình quay số
-- `logo.png` — logo
+- `logo.png` — logo (hiện nhỏ ở đầu màn `/draw` và trang điện thoại `/`)
 - `music/draw.mp3` — nhạc khi quay (lặp)
 - `music/win.mp3` — nhạc khi có kết quả
 
 **Build lại sau khi thêm asset** (`npm run build`) rồi restart server.
 
+## Màn chiếu chạy chậm? `/draw?lite`
+
+Màn `/draw` giới hạn độ phân giải WebGL (pixel ratio ≤ 1.25) và **tự động hạ chất lượng** nếu khung hình giảm thấp kéo dài vài giây (bỏ hiệu ứng bóng bẩy clearcoat, hạt lấp lánh, nền chuyển động). Nếu laptop chiếu vẫn giật, mở **`/draw?lite`** để chạy chế độ nhẹ ngay từ đầu (không khử răng cưa, nền tĩnh). Kết quả quay không bị ảnh hưởng.
+
 ## Quy trình ngày sự kiện
 
+0. Khởi động server với `ADMIN_SECRET` (và `PUBLIC_URL`), rồi đăng nhập lại `/login` — token cũ có thể đã hết hạn (24 giờ).
 1. Đăng nhập `/login`, vào `/admin`, nhập danh sách whitelist.
 2. In/chiếu mã QR ở `/admin` để nhân viên quét và điểm danh.
 3. Chạy thử với vài điện thoại.
 4. Reset dữ liệu chạy thử (nút reset ở `/admin`).
-5. Mở `/draw` trên máy chiếu và quay: bấm **QUAY SỐ** → hiệu ứng quay → **XÁC NHẬN KẾT QUẢ**. Điện thoại của người trúng chỉ cập nhật sau khi admin xác nhận kết quả.
+5. Mở `/draw` (hoặc `/draw?lite` nếu máy yếu) trên máy chiếu và quay: bấm **QUAY SỐ** → hiệu ứng quay → **XÁC NHẬN KẾT QUẢ**. Điện thoại của người trúng chỉ cập nhật sau khi admin xác nhận kết quả.
 
 ## Lưu ý
 
 - Chỉ chạy **1 process** server duy nhất (dữ liệu giữ trong bộ nhớ và ghi ra file, nhiều process sẽ lệch nhau).
 - Sao lưu thư mục `data/` trước và sau sự kiện.
+- Nếu một file trong `data/` bị hỏng/rỗng, server sẽ dừng và in rõ tên file: sửa lại nội dung (khôi phục từ bản sao lưu) hoặc xoá file đó nếu chấp nhận mất dữ liệu của nó, rồi chạy lại.
+- Mất mạng giữa lúc bấm **QUAY SỐ**: sau ~8 giây màn hình báo lỗi và nhạc dừng; bấm **QUAY SỐ** lại — nếu server đã chọn người trước đó, hiệu ứng sẽ chạy lại cho **đúng người đó** (không quay người mới).
 - Test bằng điện thoại: kết nối cùng Wi-Fi với máy chạy server và mở `http://<IP-LAN>:3000` (lấy IP bằng `ipconfig getifaddr en0` trên macOS). Có thể cần cho phép Node qua firewall.
