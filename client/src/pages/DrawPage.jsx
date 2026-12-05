@@ -7,6 +7,7 @@ import WinnerList from '../components/WinnerList.jsx';
 import { useDrawSequence } from '../draw/useDrawSequence.js';
 import { buildBallSet } from '../draw/balls.js';
 import { createDrawMusic } from '../draw/sound.js';
+import { isLiteMode } from '../draw/quality.js';
 
 const LotteryScene = lazy(() => import('../draw/LotteryScene.jsx'));
 
@@ -14,7 +15,7 @@ const STAGE_W = 1920;
 const STAGE_H = 1080;
 // Fallback size of the attendee grid (stage px) before it is measured; matches the
 // .draw-left panel content box at 1920×1080 (see theme.css .draw-stage / .draw-panel).
-export const LIST_W = 450;
+export const LIST_W = 430;
 export const LIST_H = 900;
 
 // Probe an optional image; resolves to true only if it really is an image.
@@ -101,6 +102,9 @@ const STATUS = {
 
 export default function DrawPage() {
   const scale = useStageScale();
+  const lite = useMemo(() => isLiteMode(), []);
+  const [degraded, setDegraded] = useState(false);
+  const onDegrade = useCallback(() => setDegraded(true), []);
   const hasBg = useOptionalImage('/assets/bg-draw.jpg');
   const hasTitle = useOptionalImage('/assets/title.png');
   const { data, refresh } = usePolling(api.adminState, 5000);
@@ -191,7 +195,7 @@ export default function DrawPage() {
   const resultSize = code ? Math.max(22, Math.min(96, Math.floor(920 / (code.length * 0.62)))) : 96;
 
   return (
-    <div className={`draw-root${hasBg ? ' has-bg' : ''}`}>
+    <div className={`draw-root${hasBg ? ' has-bg' : ''}${lite || degraded ? ' is-lite' : ''}`}>
       <div className="draw-bg" aria-hidden="true">
         <div className="beam beam-1" />
         <div className="beam beam-2" />
@@ -240,6 +244,8 @@ export default function DrawPage() {
                 code={code}
                 timeline={timeline}
                 droppedOrder={droppedOrder}
+                lite={lite}
+                onDegrade={onDegrade}
               />
             </Suspense>
           </div>

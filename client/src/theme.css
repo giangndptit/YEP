@@ -104,9 +104,11 @@ button:disabled { opacity: .6; }
 .draw-root.has-bg .draw-bg { opacity: .35; }
 .draw-bg { position: absolute; inset: 0; pointer-events: none; }
 .beam {
+  /* pre-blurred: soft-edged gradient instead of filter: blur + mix-blend-mode, which forced
+     a full-screen re-blur/blend every frame of the sway animation on weak GPUs */
   position: absolute; top: -20%; width: 34vw; height: 140%;
-  background: linear-gradient(180deg, rgba(245, 196, 81, .16) 0%, rgba(245, 196, 81, 0) 70%);
-  filter: blur(18px); transform-origin: 50% 0; mix-blend-mode: screen;
+  background: radial-gradient(ellipse 50% 100% at 50% 0%, rgba(245, 196, 81, .15) 0%, rgba(245, 196, 81, .06) 45%, rgba(245, 196, 81, 0) 75%);
+  transform-origin: 50% 0; will-change: transform;
   animation: beam-sway 14s ease-in-out infinite alternate;
 }
 .beam-1 { left: 8%; transform: rotate(18deg); }
@@ -143,13 +145,15 @@ button:disabled { opacity: .6; }
 
 .draw-stage {
   position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; overflow: clip;
-  display: grid; grid-template-columns: 500px 1fr 360px; gap: 24px; padding: 28px 32px;
+  display: grid; grid-template-columns: 480px 1fr 384px; gap: 24px; padding: 28px 32px;
 }
 .draw-panel {
-  background: linear-gradient(180deg, rgba(11, 16, 53, .72), rgba(11, 16, 53, .5));
+  /* solid translucent fill, no backdrop-filter: blurring the animated background behind
+     two big panels every frame is too costly for a projector laptop */
+  background: linear-gradient(180deg, rgba(11, 16, 53, .86), rgba(11, 16, 53, .74));
   border: 1px solid rgba(245, 196, 81, .35); border-radius: 22px; padding: 22px 24px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
-  backdrop-filter: blur(8px); display: flex; flex-direction: column; min-height: 0;
+  display: flex; flex-direction: column; min-height: 0;
 }
 .draw-panel h2 {
   margin: 0 0 14px; font-size: 26px; font-weight: 800; color: var(--gold); letter-spacing: .01em;
@@ -228,3 +232,7 @@ button:disabled { opacity: .6; }
 @media (prefers-reduced-motion: reduce) {
   .beam, .bokeh, .draw-btn::after, .result-status { animation: none; }
 }
+/* low quality (/draw?lite, or automatic when the 3D scene runs slowly): static background */
+.draw-root.is-lite .beam { animation: none; will-change: auto; }
+.draw-root.is-lite .bokeh { display: none; }
+.draw-root.is-lite .draw-title h1, .draw-root.is-lite .result-code { filter: none; }

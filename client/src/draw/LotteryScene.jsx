@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Environment, Lightformer, Sparkles } from '@react-three/drei';
+import { Environment, Lightformer, PerformanceMonitor, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { createSim, stepSim, removeBall } from './physics.js';
 import { assignDrops } from './balls.js';
 import { carryOverStates } from './carryOver.js';
+import { canvasDpr } from './quality.js';
 
 // ---------- layout (world units) ----------
 const CAGE_C = new THREE.Vector3(0, 0.55, 0);
@@ -209,12 +210,15 @@ function Cage({ spinGroup }) {
   );
 }
 
-function Stand() {
+// Clearcoat is the most expensive part of MeshPhysicalMaterial: low quality drops it.
+function Stand({ low }) {
   const navy = useMemo(
-    () => new THREE.MeshPhysicalMaterial({
-      color: '#16206b', metalness: 0.3, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.2,
-    }),
-    [],
+    () => (low
+      ? new THREE.MeshStandardMaterial({ color: '#16206b', metalness: 0.3, roughness: 0.18, envMapIntensity: 1.2 })
+      : new THREE.MeshPhysicalMaterial({
+        color: '#16206b', metalness: 0.3, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.2,
+      })),
+    [low],
   );
   const gold = useMemo(
     () => new THREE.MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.25, envMapIntensity: 1.3 }),
@@ -252,13 +256,13 @@ function Stand() {
   );
 }
 
-function ExitTube() {
+function ExitTube({ low }) {
   const glass = useMemo(
     () => new THREE.MeshPhysicalMaterial({
       color: '#cfe3ff', metalness: 0, roughness: 0.05, transparent: true, opacity: 0.22,
-      clearcoat: 1, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false,
+      clearcoat: low ? 0 : 1, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false,
     }),
-    [],
+    [low],
   );
   const gold = useMemo(
     () => new THREE.MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.25 }),
@@ -278,7 +282,7 @@ function ExitTube() {
   );
 }
 
-function Tray({ halfW, glowRef }) {
+function Tray({ halfW, glowRef, low }) {
   const geo = useMemo(() => buildTroughGeometry(halfW), [halfW]);
   const rails = useMemo(
     () => [-1, 1].map((s) => new THREE.TubeGeometry(railCurve(halfW, s), 64, 0.022, 8, false)),
@@ -286,11 +290,15 @@ function Tray({ halfW, glowRef }) {
   );
   useEffect(() => () => { geo.dispose(); rails.forEach((r) => r.dispose()); }, [geo, rails]);
   const navy = useMemo(
-    () => new THREE.MeshPhysicalMaterial({
-      color: '#1428A0', metalness: 0.2, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1,
-      side: THREE.DoubleSide, envMapIntensity: 1.1,
-    }),
-    [],
+    () => (low
+      ? new THREE.MeshStandardMaterial({
+        color: '#1428A0', metalness: 0.2, roughness: 0.25, side: THREE.DoubleSide, envMapIntensity: 1.1,
+      })
+      : new THREE.MeshPhysicalMaterial({
+        color: '#1428A0', metalness: 0.2, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1,
+        side: THREE.DoubleSide, envMapIntensity: 1.1,
+      })),
+    [low],
   );
   const gold = useMemo(
     () => new THREE.MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.22, envMapIntensity: 1.4 }),
@@ -326,7 +334,7 @@ function Lighting() {
 }
 
 // ---------- the animated part ----------
-function Balls({ balls, phase, code, timeline, droppedOrder, halfW }) {
+function Balls({ balls, phase, code, timeline, droppedOrder, halfW, low }) {
   const { camera } = useThree();
   const spinGroup = useRef();
   const glowRef = useRef();
@@ -341,10 +349,12 @@ function Balls({ balls, phase, code, timeline, droppedOrder, halfW }) {
 
   const ballGeo = useMemo(() => new THREE.SphereGeometry(1, 32, 24), []);
   const ballMat = useMemo(
-    () => new THREE.MeshPhysicalMaterial({
-      color: '#ffffff', roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.9,
-    }),
-    [],
+    () => (low
+      ? new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.12, metalness: 0, envMapIntensity: 0.9 })
+      : new THREE.MeshPhysicalMaterial({
+        color: '#ffffff', roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.9,
+      })),
+    [low],
   );
   const labelMats = useMemo(() => {
     const m = new Map();
@@ -518,7 +528,7 @@ function Balls({ balls, phase, code, timeline, droppedOrder, halfW }) {
   return (
     <>
       <Cage spinGroup={spinGroup} />
-      <Tray halfW={halfW} glowRef={glowRef} />
+      <Tray halfW={halfW} glowRef={glowRef} low={low} />
       {balls.map((b) => (
         <group key={b.id}>
           <mesh
@@ -549,21 +559,36 @@ function Balls({ balls, phase, code, timeline, droppedOrder, halfW }) {
   );
 }
 
-function SceneContent(props) {
+function SceneContent({ low, ...props }) {
   const size = useThree((s) => s.size);
   const halfW = Math.round(trayHalfWidthFor(size.width / Math.max(1, size.height), FOV) * 20) / 20;
   return (
     <>
       <Lighting />
-      <Stand />
-      <ExitTube />
-      <Balls {...props} halfW={halfW} />
-      <Sparkles count={60} scale={[6, 4, 3]} position={[0, 0.4, -0.5]} size={3} speed={0.35} color={GOLD} opacity={0.7} />
+      <Stand low={low} />
+      <ExitTube low={low} />
+      <Balls {...props} halfW={halfW} low={low} />
+      {!low && (
+        <Sparkles count={60} scale={[6, 4, 3]} position={[0, 0.4, -0.5]} size={3} speed={0.35} color={GOLD} opacity={0.7} />
+      )}
     </>
   );
 }
 
-export default function LotteryScene({ balls, phase, code, timeline, droppedOrder }) {
+/**
+ * lite: start in low quality (`/draw?lite`). Otherwise drei's PerformanceMonitor
+ * switches to low quality once — no clearcoat, no sparkles, dpr 1 — when the frame
+ * rate stays below ~40 fps on a 60 Hz display; onDegrade lets the page simplify
+ * its CSS background too. It never switches back (no flip-flopping mid-show).
+ */
+export default function LotteryScene({ balls, phase, code, timeline, droppedOrder, lite = false, onDegrade }) {
+  const [degraded, setDegraded] = useState(false);
+  const low = lite || degraded;
+  const degrade = () => {
+    if (degraded) return;
+    setDegraded(true);
+    onDegrade?.();
+  };
   const [fontReady, setFontReady] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -578,8 +603,8 @@ export default function LotteryScene({ balls, phase, code, timeline, droppedOrde
   return (
     <Canvas
       className="lottery-canvas"
-      dpr={[1, 1.75]}
-      gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+      dpr={canvasDpr(low)}
+      gl={{ antialias: !lite, alpha: true, powerPreference: 'high-performance' }}
       camera={{ position: CAM_BASE.pos.toArray(), fov: FOV, near: 0.1, far: 50 }}
       resize={{ scroll: false, offsetSize: true }}
       onCreated={({ gl }) => {
@@ -587,7 +612,8 @@ export default function LotteryScene({ balls, phase, code, timeline, droppedOrde
         gl.toneMappingExposure = 1.05;
       }}
     >
-      <SceneContent balls={balls} phase={phase} code={code} timeline={timeline} droppedOrder={droppedOrder} />
+      {!lite && <PerformanceMonitor onDecline={degrade} />}
+      <SceneContent balls={balls} phase={phase} code={code} timeline={timeline} droppedOrder={droppedOrder} low={low} />
     </Canvas>
   );
 }

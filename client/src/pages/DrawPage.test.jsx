@@ -87,3 +87,24 @@ describe('DrawPage music', () => {
     expect(music.stop).not.toHaveBeenCalled();
   });
 });
+
+describe('DrawPage lite mode', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.adminState.mockResolvedValue(state);
+  });
+
+  it('?lite switches the page to the static low-quality background', async () => {
+    window.history.pushState({}, '', '/draw?lite');
+    const { container } = render(<DrawPage />);
+    await screen.findByRole('button', { name: 'QUAY SỐ' });
+    expect(container.querySelector('.draw-root')).toHaveClass('is-lite');
+    window.history.pushState({}, '', '/');
+  });
+
+  it('full quality by default', async () => {
+    const { container } = render(<DrawPage />);
+    await screen.findByRole('button', { name: 'QUAY SỐ' });
+    expect(container.querySelector('.draw-root')).not.toHaveClass('is-lite');
+  });
+});
