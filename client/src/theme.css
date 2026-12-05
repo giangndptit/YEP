@@ -85,3 +85,140 @@ button:disabled { opacity: .6; }
   #qr-card { position: absolute; inset: 0; margin: auto; border: 0; background: #fff; color: #000; }
   .no-print { display: none !important; }
 }
+
+/* ---------- Draw screen (/draw), designed on a 1920×1080 stage ---------- */
+.draw-root {
+  /* clip, not hidden: the winner highlight's scrollIntoView must not scroll the stage */
+  position: fixed; inset: 0; overflow: hidden; overflow: clip;
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 42%, rgba(20, 40, 160, .55) 0%, rgba(11, 16, 53, 0) 70%),
+    radial-gradient(ellipse 120% 90% at 50% 110%, #1428A0 0%, #0B1035 55%),
+    #060920;
+}
+.draw-root.has-bg { background: url('/assets/bg-draw.jpg') center / cover no-repeat, #060920; }
+.draw-root.has-bg .draw-bg { opacity: .35; }
+.draw-bg { position: absolute; inset: 0; pointer-events: none; }
+.beam {
+  position: absolute; top: -20%; width: 34vw; height: 140%;
+  background: linear-gradient(180deg, rgba(245, 196, 81, .16) 0%, rgba(245, 196, 81, 0) 70%);
+  filter: blur(18px); transform-origin: 50% 0; mix-blend-mode: screen;
+  animation: beam-sway 14s ease-in-out infinite alternate;
+}
+.beam-1 { left: 8%; transform: rotate(18deg); }
+.beam-2 { left: 33%; width: 30vw; transform: rotate(-4deg); animation-duration: 18s; opacity: .8; }
+.beam-3 { left: 62%; transform: rotate(-20deg); animation-duration: 16s; }
+@keyframes beam-sway { from { rotate: -5deg; } to { rotate: 5deg; } }
+.bokeh {
+  position: absolute; border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 196, 81, .55) 0%, rgba(245, 196, 81, 0) 70%);
+  animation: bokeh-float 12s ease-in-out infinite alternate;
+}
+.bokeh:nth-child(3n) { background: radial-gradient(circle, rgba(120, 150, 255, .45) 0%, rgba(120, 150, 255, 0) 70%); }
+.bokeh:nth-child(4n) { background: radial-gradient(circle, rgba(255, 255, 255, .35) 0%, rgba(255, 255, 255, 0) 70%); }
+.bokeh-0 { left: 4%; top: 12%; width: 120px; height: 120px; }
+.bokeh-1 { left: 14%; top: 70%; width: 70px; height: 70px; animation-delay: -3s; }
+.bokeh-2 { left: 22%; top: 30%; width: 40px; height: 40px; animation-delay: -6s; }
+.bokeh-3 { left: 31%; top: 8%; width: 90px; height: 90px; animation-delay: -1s; }
+.bokeh-4 { left: 38%; top: 82%; width: 54px; height: 54px; animation-delay: -8s; }
+.bokeh-5 { left: 46%; top: 18%; width: 30px; height: 30px; animation-delay: -4s; }
+.bokeh-6 { left: 55%; top: 6%; width: 140px; height: 140px; animation-delay: -9s; }
+.bokeh-7 { left: 63%; top: 76%; width: 80px; height: 80px; animation-delay: -2s; }
+.bokeh-8 { left: 70%; top: 40%; width: 36px; height: 36px; animation-delay: -7s; }
+.bokeh-9 { left: 78%; top: 14%; width: 100px; height: 100px; animation-delay: -5s; }
+.bokeh-10 { left: 86%; top: 62%; width: 60px; height: 60px; animation-delay: -10s; }
+.bokeh-11 { left: 92%; top: 28%; width: 44px; height: 44px; animation-delay: -3.5s; }
+.bokeh-12 { left: 9%; top: 44%; width: 28px; height: 28px; animation-delay: -6.5s; }
+.bokeh-13 { left: 50%; top: 90%; width: 110px; height: 110px; animation-delay: -1.5s; }
+.bokeh-14 { left: 74%; top: 88%; width: 34px; height: 34px; animation-delay: -8.5s; }
+.bokeh-15 { left: 27%; top: 56%; width: 64px; height: 64px; animation-delay: -4.5s; }
+@keyframes bokeh-float {
+  from { transform: translate3d(0, 0, 0) scale(1); opacity: .5; }
+  to { transform: translate3d(24px, -36px, 0) scale(1.15); opacity: 1; }
+}
+
+.draw-stage {
+  position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; overflow: clip;
+  display: grid; grid-template-columns: 460px 1fr 384px; gap: 24px; padding: 28px 32px;
+}
+.draw-panel {
+  background: linear-gradient(180deg, rgba(11, 16, 53, .72), rgba(11, 16, 53, .5));
+  border: 1px solid rgba(245, 196, 81, .35); border-radius: 22px; padding: 22px 24px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
+  backdrop-filter: blur(8px); display: flex; flex-direction: column; min-height: 0;
+}
+.draw-panel h2 {
+  margin: 0 0 14px; font-size: 26px; font-weight: 800; color: var(--gold); letter-spacing: .01em;
+}
+.draw-panel h2 .count { color: #fff; opacity: .8; font-weight: 600; }
+.draw-candidates { flex: 1; min-height: 0; overflow: hidden auto; }
+.draw-candidates .code-list {
+  display: grid; grid-template-columns: repeat(var(--code-cols, 3), minmax(0, 1fr)); gap: 6px 8px;
+}
+.draw-candidates .code {
+  font-size: var(--code-fs, 14px); line-height: 1.32; padding: 3px 9px; border-radius: 8px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(255, 255, 255, .08);
+}
+.draw-candidates .code.is-me { background: var(--gold); color: var(--navy); font-weight: 800; }
+.draw-winners { flex: 1; min-height: 0; overflow: auto; }
+.draw-winners .winner-list { gap: 10px; }
+.draw-winners .winner-list li {
+  font-size: 22px; padding: 8px 12px; border-radius: 12px;
+  background: linear-gradient(90deg, rgba(245, 196, 81, .18), rgba(245, 196, 81, 0));
+  animation: winner-in .6s ease-out both;
+}
+.draw-winners .winner-code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.draw-winners .rank { width: 34px; height: 34px; flex: none; font-size: 16px; }
+@keyframes winner-in { from { opacity: 0; transform: translateX(20px); } }
+.draw-empty { opacity: .55; margin: 0; font-size: 18px; }
+
+.draw-center { display: grid; grid-template-rows: auto 1fr 112px auto; min-width: 0; min-height: 0; }
+.draw-title { text-align: center; }
+.draw-title img { max-height: 150px; max-width: 100%; }
+.draw-eyebrow { margin: 0; letter-spacing: .32em; font-size: 16px; font-weight: 700; color: #c9d2ff; opacity: .85; }
+.draw-title h1 {
+  margin: 4px 0 0; font-size: 64px; line-height: 1.05; font-weight: 800; letter-spacing: .04em;
+  background: linear-gradient(180deg, #fff3c8 0%, #F5C451 45%, #c8901f 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(245, 196, 81, .35));
+}
+.draw-sub { margin: 2px 0 0; font-size: 26px; font-weight: 600; letter-spacing: .5em; text-transform: uppercase; color: #fff; }
+.draw-scene { position: relative; min-height: 0; }
+.lottery-canvas { position: absolute !important; inset: 0; }
+.draw-result { display: grid; place-items: center; min-width: 0; overflow: hidden; }
+.result-status { font-size: 34px; font-weight: 600; color: #dfe5ff; opacity: .85; animation: pulse-text 1.6s ease-in-out infinite; }
+.result-code {
+  font-weight: 800; letter-spacing: .03em; white-space: nowrap;
+  background: linear-gradient(180deg, #fffbe6 0%, #F5C451 50%, #d39a26 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 22px rgba(245, 196, 81, .6));
+  animation: result-pop .9s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+@keyframes result-pop { from { opacity: 0; transform: scale(.6); } }
+@keyframes pulse-text { 50% { opacity: .45; } }
+.draw-actions { display: grid; justify-items: center; gap: 8px; padding-bottom: 4px; }
+.draw-btn {
+  min-width: 420px; padding: 22px 48px; border-radius: 999px; font-size: 34px; letter-spacing: .12em;
+  color: var(--navy); position: relative; overflow: hidden;
+  background: linear-gradient(180deg, #ffe9a8 0%, #F5C451 45%, #d89c27 100%);
+  box-shadow: 0 10px 40px rgba(245, 196, 81, .45), inset 0 2px 0 rgba(255, 255, 255, .6), inset 0 -4px 0 rgba(0, 0, 0, .15);
+  transition: transform .15s ease, box-shadow .2s ease, filter .2s ease;
+}
+.draw-btn::after {
+  content: ''; position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .7), transparent);
+  animation: shine 3.2s ease-in-out infinite;
+}
+.draw-btn:hover:not(:disabled) { transform: translateY(-2px) scale(1.02); box-shadow: 0 14px 50px rgba(245, 196, 81, .6), inset 0 2px 0 rgba(255, 255, 255, .6); }
+.draw-btn:active:not(:disabled) { transform: translateY(1px) scale(.99); }
+.draw-btn:disabled { opacity: .45; filter: grayscale(.4); cursor: default; }
+.draw-btn:disabled::after { display: none; }
+.draw-btn.confirm {
+  color: #fff; background: linear-gradient(180deg, #3a55ff 0%, #1428A0 60%, #0d1a78 100%);
+  border: 2px solid var(--gold);
+  box-shadow: 0 10px 40px rgba(20, 40, 160, .6), 0 0 0 6px rgba(245, 196, 81, .15);
+}
+@keyframes shine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+.draw-error { margin: 0; color: #ffb3b3; font-size: 20px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .beam, .bokeh, .draw-btn::after, .result-status { animation: none; }
+}
