@@ -18,6 +18,7 @@ export function usePolling(fn, intervalMs) {
       applied.current = id;
       setData(d);
       setError(null);
+      return d;
     } catch (e) {
       if (alive.current) setError(e);
     }

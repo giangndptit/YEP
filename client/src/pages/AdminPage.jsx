@@ -1,33 +1,54 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { api, ApiError } from '../api.js';
+import { usePolling } from '../hooks/usePolling.js';
+
+// Same normalisation as the server's parseWhitelist (trim + lower-case, skip blanks).
+function whitelistCodes(text) {
+  return new Set(
+    String(text)
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/)
+      .map((l) => l.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
 
 export default function AdminPage() {
-  const [state, setState] = useState(null);
+  // Stats/list stay live (phones keep checking in); the textarea does not.
+  const { data: state, refresh } = usePolling(api.adminState, 5000);
   const [text, setText] = useState('');
+  const filled = useRef(false); // textarea filled from the server (first load / after save)
+  const edited = useRef(false);
   const [publicUrl, setPublicUrl] = useState(window.location.origin);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(null);
   const [lineErrors, setLineErrors] = useState([]);
   const [error, setError] = useState('');
 
-  const refresh = useCallback(async ({ fillText = false } = {}) => {
-    try {
-      const s = await api.adminState();
-      setState(s);
-      if (fillText) setText(s.whitelist.join('\n'));
-    } catch {
-      /* 401 is handled by api.js; other errors keep the previous state */
-    }
-  }, []);
+  // Fill the textarea once, from the first state — never from later polls, so the
+  // admin's unsaved edits are not overwritten.
+  useEffect(() => {
+    if (!state || filled.current) return;
+    filled.current = true;
+    if (!edited.current) setText(state.whitelist.join('\n'));
+  }, [state]);
 
   useEffect(() => {
-    refresh({ fillText: true });
     api.config().then((c) => c?.publicUrl && setPublicUrl(c.publicUrl)).catch(() => {});
-  }, [refresh]);
+  }, []);
 
   async function save() {
+    // Saving replaces the whitelist and the server drops check-ins of removed codes.
+    const keep = whitelistCodes(text);
+    const lost = (state?.checkins ?? []).filter((c) => !keep.has(c.code)).length;
+    if (
+      lost > 0 &&
+      !window.confirm(`Lưu danh sách mới sẽ xoá điểm danh của ${lost} người không còn trong danh sách. Tiếp tục?`)
+    ) {
+      return;
+    }
     setSaving(true);
     setSaved(null);
     setLineErrors([]);
@@ -35,7 +56,11 @@ export default function AdminPage() {
     try {
       const r = await api.setWhitelist(text);
       setSaved(r.count);
-      await refresh();
+      const s = await refresh();
+      if (s) {
+        setText(s.whitelist.join('\n'));
+        edited.current = false;
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 400 && err.body?.errors) setLineErrors(err.body.errors);
       else setError('Không thể lưu danh sách');
@@ -68,7 +93,7 @@ export default function AdminPage() {
         <section className="card">
           <h2>Danh sách mã nhân viên</h2>
           <label htmlFor="whitelist" className="muted">Danh sách mã (mỗi dòng một mã)</label>
-          <textarea id="whitelist" rows={12} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea id="whitelist" rows={12} value={text} onChange={(e) => { edited.current = true; setText(e.target.value); }} />
           <button onClick={save} disabled={saving}>Lưu danh sách</button>
           {saved !== null && <p className="success">Đã lưu {saved} mã</p>}
           {lineErrors.length > 0 && (
