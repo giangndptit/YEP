@@ -38,7 +38,7 @@ export default function LoginPage() {
         <p className="eyebrow">YEP LUCKY DRAW</p>
         <h1 className="title">Quản trị</h1>
       </header>
-      <form className="card checkin-form" onSubmit={onSubmit}>
+      <form className="card form-card" onSubmit={onSubmit}>
         <label htmlFor="username">Tên đăng nhập</label>
         <input id="username" value={username} autoComplete="username" onChange={(e) => setUsername(e.target.value)} />
         <label htmlFor="password">Mật khẩu</label>

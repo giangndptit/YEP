@@ -1,9 +1,9 @@
 # YEP Lucky Draw
 
-Web app quay số may mắn cho tiệc cuối năm: nhân viên điểm danh bằng điện thoại, admin quản lý whitelist và quay số trên màn hình lớn.
+Web app quay số may mắn cho tiệc cuối năm: admin nhập danh sách quay và quay số trên màn hình lớn, mọi người xem danh sách trúng thưởng trên điện thoại.
 
-- `/` — trang điểm danh (điện thoại)
-- `/login` → `/admin` — quản trị (whitelist, QR, reset)
+- `/` — danh sách người trúng thưởng (điện thoại)
+- `/login` → `/admin` — quản trị (danh sách quay, QR, reset kết quả)
 - `/draw` — màn hình quay số (trình chiếu); `/draw?lite` — chế độ nhẹ cho laptop yếu (xem bên dưới)
 
 ## Yêu cầu
@@ -64,7 +64,7 @@ cp .env.example .env
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
 | `PORT` | `3000` | Cổng server |
-| `DATA_DIR` | `data/` ở thư mục gốc repo | Nơi lưu dữ liệu điểm danh/kết quả |
+| `DATA_DIR` | `data/` ở thư mục gốc repo | Nơi lưu danh sách quay và kết quả |
 | `PUBLIC_URL` | (không đặt) | URL hiển thị trong mã QR ở `/admin`; nếu không đặt sẽ dùng địa chỉ đang mở trình duyệt. Nên đặt thành `http://<IP-LAN>:3000` |
 | `ADMIN_SECRET` | ngẫu nhiên mỗi lần khởi động | Khóa ký token đăng nhập admin |
 
@@ -79,7 +79,7 @@ Ví dụ đặt trực tiếp trong shell thay vì `.env`: `PUBLIC_URL=http://19
 Thả file vào `client/public/assets/`; file nào thiếu thì app tự dùng giao diện/âm thanh mặc định:
 
 - `bg-draw.jpg` — nền màn hình quay số
-- `bg-mobile.jpg` — nền trang điểm danh trên điện thoại
+- `bg-mobile.jpg` — nền trang kết quả trên điện thoại
 - `title.png` — tiêu đề trên màn hình quay số
 - `logo.png` — logo (hiện nhỏ ở đầu màn `/draw` và trang điện thoại `/`)
 - `music/draw.mp3` — nhạc nền, tự phát lặp khi mở `/draw` và to lên khi quay
@@ -94,11 +94,13 @@ Màn `/draw` giới hạn độ phân giải WebGL (pixel ratio ≤ 1.25) và **
 ## Quy trình ngày sự kiện
 
 0. Khởi động server với `ADMIN_SECRET` (và `PUBLIC_URL`), rồi đăng nhập lại `/login` — token cũ có thể đã hết hạn (24 giờ).
-1. Đăng nhập `/login`, vào `/admin`, nhập danh sách whitelist.
-2. In/chiếu mã QR ở `/admin` để nhân viên quét và điểm danh.
-3. Chạy thử với vài điện thoại.
-4. Reset dữ liệu chạy thử (nút reset ở `/admin`).
-5. Mở `/draw` (hoặc `/draw?lite` nếu máy yếu) trên máy chiếu và quay: bấm **QUAY SỐ** → hiệu ứng quay → **XÁC NHẬN KẾT QUẢ**. Điện thoại của người trúng chỉ cập nhật sau khi admin xác nhận kết quả.
+1. Đăng nhập `/login`, vào `/admin`, dán danh sách quay (mỗi dòng một mã) và lưu. Mọi mã trong danh sách đều được quay, không cần điểm danh.
+2. In/chiếu mã QR ở `/admin` để mọi người quét và xem danh sách trúng thưởng.
+3. Chạy thử vài lượt quay.
+4. Bấm **Reset kết quả quay** ở `/admin` để xoá kết quả chạy thử.
+
+Sửa danh sách giữa chừng: người đã trúng vẫn giữ trong kết quả; nếu kết quả đang chờ xác nhận là mã vừa bị xoá khỏi danh sách thì kết quả đó bị huỷ.
+5. Mở `/draw` (hoặc `/draw?lite` nếu máy yếu) trên máy chiếu và quay: bấm **QUAY SỐ** → hiệu ứng quay → **XÁC NHẬN KẾT QUẢ**. Danh sách trúng thưởng trên điện thoại chỉ cập nhật sau khi admin xác nhận kết quả.
 
 ## Lưu ý
 

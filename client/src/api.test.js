@@ -35,7 +35,7 @@ describe('api request timeout', () => {
 
   it('keeps ApiError for HTTP errors', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'X' }), { status: 400 })));
-    const err = await api.checkin('a').catch((e) => e);
+    const err = await api.state().catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(400);
   });

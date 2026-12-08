@@ -1,12 +1,11 @@
 import crypto from 'node:crypto';
-import { normalizeCode, isValidCode, parseWhitelist } from './codes.js';
+import { parseWhitelist } from './codes.js';
 
 export async function createLottery(
   store,
   { randomInt = crypto.randomInt, now = () => new Date().toISOString() } = {},
 ) {
   let whitelist = await store.read('whitelist', []);
-  let checkins = await store.read('checkins', []);
   let winners = await store.read('winners', []);
   let pending = await store.read('pending', null);
 
@@ -14,20 +13,20 @@ export async function createLottery(
   const save = (names) =>
     Promise.all(
       names.map((n) => {
-        const v = { whitelist, checkins, winners, pending }[n];
+        const v = { whitelist, winners, pending }[n];
         return store.write(n, snap(v));
       }),
     );
 
   // Writes of different files are not atomic together: a crash between
-  // confirm()'s winners/pending writes or reset()'s checkins/pending writes can
-  // leave a pending that is already a winner or no longer checked in. Such a
-  // pending must never be confirmed (double winner / non-attendee winner).
+  // confirm()'s winners/pending writes or setWhitelist()'s whitelist/pending
+  // writes can leave a pending that is already a winner or no longer on the
+  // list. Such a pending must never be confirmed (double winner / removed code).
   async function sanitizePending() {
     if (!pending) return;
     const isWinner = winners.some((w) => w.code === pending.code);
-    const isCheckedIn = checkins.some((c) => c.code === pending.code);
-    if (isWinner || !isCheckedIn) {
+    const isListed = whitelist.includes(pending.code);
+    if (isWinner || !isListed) {
       pending = null;
       await save(['pending']);
     }
@@ -37,7 +36,7 @@ export async function createLottery(
 
   function candidates() {
     const won = new Set(winners.map((w) => w.code));
-    return checkins.filter((c) => !won.has(c.code)).map((c) => c.code);
+    return whitelist.filter((code) => !won.has(code));
   }
 
   return {
@@ -45,10 +44,9 @@ export async function createLottery(
       const { codes, errors } = parseWhitelist(String(text).replace(/^﻿/, ''));
       if (errors.length) return { ok: false, errors };
       whitelist = codes;
-      const set = new Set(codes);
-      checkins = checkins.filter((c) => set.has(c.code));
-      const names = ['whitelist', 'checkins'];
-      if (pending && !checkins.some((c) => c.code === pending.code)) {
+      const names = ['whitelist'];
+      // Winners already announced stay in the results even if removed from the list.
+      if (pending && !codes.includes(pending.code)) {
         pending = null;
         names.push('pending');
       }
@@ -56,33 +54,13 @@ export async function createLottery(
       return { ok: true, count: codes.length };
     },
 
-    async checkin(raw) {
-      const code = normalizeCode(raw);
-      if (!isValidCode(code)) return { ok: false, error: 'INVALID_CODE' };
-      if (!whitelist.includes(code)) return { ok: false, error: 'NOT_IN_WHITELIST' };
-      if (checkins.some((c) => c.code === code)) return { ok: false, error: 'ALREADY_CHECKED_IN' };
-      checkins = [...checkins, { code, checkedInAt: now() }];
-      await save(['checkins']);
-      return { ok: true, code };
-    },
-
-    publicState(raw) {
-      let me = null;
-      if (raw !== undefined && raw !== null) {
-        const code = normalizeCode(raw);
-        me = { code, checkedIn: checkins.some((c) => c.code === code) };
-      }
-      return {
-        checkins: checkins.map((c) => c.code),
-        winners: winners.map((w) => w.code),
-        me,
-      };
+    publicState() {
+      return { winners: winners.map((w) => w.code) };
     },
 
     adminState() {
       return {
         whitelist: [...whitelist],
-        checkins: snap(checkins),
         winners: snap(winners),
         pending: snap(pending),
         candidates: candidates(),
@@ -109,19 +87,10 @@ export async function createLottery(
       return { ok: true, winner: snap(winner) };
     },
 
-    async reset({ checkins: rc = false, winners: rw = false } = {}) {
-      const names = [];
-      if (rc) {
-        checkins = [];
-        pending = null;
-        names.push('checkins', 'pending');
-      }
-      if (rw) {
-        winners = [];
-        pending = null;
-        names.push('winners', 'pending');
-      }
-      await save([...new Set(names)]);
+    async resetWinners() {
+      winners = [];
+      pending = null;
+      await save(['winners', 'pending']);
     },
   };
 }

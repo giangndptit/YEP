@@ -12,16 +12,7 @@ export async function createApp({ dataDir, staticDir, randomInt } = {}) {
 
   const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
 
-  app.post('/api/checkin', wrap(async (req, res) => {
-    const r = await lottery.checkin(req.body?.code);
-    if (!r.ok) return res.status(400).json({ error: r.error });
-    res.json({ code: r.code });
-  }));
-
-  app.get('/api/state', (req, res) => {
-    const code = typeof req.query.code === 'string' ? req.query.code : undefined;
-    res.json(lottery.publicState(code));
-  });
+  app.get('/api/state', (_req, res) => res.json(lottery.publicState()));
 
   app.get('/api/config', (_req, res) => {
     res.json({ publicUrl: process.env.PUBLIC_URL || null }); // empty in .env = not set
@@ -41,8 +32,8 @@ export async function createApp({ dataDir, staticDir, randomInt } = {}) {
     res.json({ count: r.count });
   }));
 
-  app.post('/api/admin/reset', requireAdmin, wrap(async (req, res) => {
-    await lottery.reset({ checkins: !!req.body?.checkins, winners: !!req.body?.winners });
+  app.post('/api/admin/reset', requireAdmin, wrap(async (_req, res) => {
+    await lottery.resetWinners();
     res.json({ ok: true });
   }));
 

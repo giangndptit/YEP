@@ -44,16 +44,13 @@ describe('auth', () => {
 });
 
 describe('api', () => {
-  it('whitelist, checkin, duplicate', async () => {
+  it('whitelist sets the draw pool; check-in endpoint is gone', async () => {
     const w = await (admin('put', '/api/admin/whitelist')).send({ text: WL });
     expect(w.status).toBe(200);
     expect(w.body).toEqual({ count: 2 });
-    const c = await request(app).post('/api/checkin').send({ code: 'HM.Trang' });
-    expect(c.status).toBe(200);
-    expect(c.body).toEqual({ code: 'hm.trang' });
-    const d = await request(app).post('/api/checkin').send({ code: 'hm.trang' });
-    expect(d.status).toBe(400);
-    expect(d.body).toEqual({ error: 'ALREADY_CHECKED_IN' });
+    expect((await admin('get', '/api/admin/state')).body.candidates).toEqual(['nd.giang1', 'hm.trang']);
+    const c = await request(app).post('/api/checkin').send({ code: 'hm.trang' });
+    expect(c.status).toBe(404);
   });
 
   it('bad whitelist -> 400 errors', async () => {
@@ -63,8 +60,7 @@ describe('api', () => {
   });
 
   it('draw / confirm flow', async () => {
-    await (admin('put', '/api/admin/whitelist')).send({ text: WL });
-    await request(app).post('/api/checkin').send({ code: 'hm.trang' });
+    await (admin('put', '/api/admin/whitelist')).send({ text: 'hm.trang' });
     const d = await admin('post', '/api/draw');
     expect(d.status).toBe(200);
     expect(d.body.pending.code).toBe('hm.trang');
@@ -91,17 +87,18 @@ describe('api', () => {
     expect((await request(app).post('/api/admin/reset').send({})).status).toBe(401);
   });
 
-  it('reset', async () => {
+  it('reset clears winners', async () => {
     await (admin('put', '/api/admin/whitelist')).send({ text: WL });
-    await request(app).post('/api/checkin').send({ code: 'hm.trang' });
-    const r = await (admin('post', '/api/admin/reset')).send({ checkins: true, winners: false });
+    await admin('post', '/api/draw');
+    await admin('post', '/api/draw/confirm');
+    expect((await request(app).get('/api/state')).body.winners).toEqual(['nd.giang1']);
+    const r = await (admin('post', '/api/admin/reset')).send({});
     expect(r.status).toBe(200);
-    expect((await request(app).get('/api/state')).body.checkins).toEqual([]);
+    expect((await request(app).get('/api/state')).body).toEqual({ winners: [] });
   });
 
-  it('state with code, config, unknown api 404', async () => {
-    const s = await request(app).get('/api/state?code=ND.Giang1');
-    expect(s.body.me).toEqual({ code: 'nd.giang1', checkedIn: false });
+  it('state, config, unknown api 404', async () => {
+    expect((await request(app).get('/api/state')).body).toEqual({ winners: [] });
     expect((await request(app).get('/api/config')).body).toEqual({ publicUrl: null });
     const n = await request(app).get('/api/nope');
     expect(n.status).toBe(404);

@@ -53,14 +53,12 @@ async function request(method, url, body, { admin = false, timeoutMs = REQUEST_T
 }
 
 export const api = {
-  checkin: (code) => request('POST', '/api/checkin', { code }),
-  state: (code) =>
-    request('GET', '/api/state' + (code ? `?code=${encodeURIComponent(code)}` : '')),
+  state: () => request('GET', '/api/state'),
   config: () => request('GET', '/api/config'),
   login: (username, password) => request('POST', '/api/login', { username, password }),
   adminState: () => request('GET', '/api/admin/state', undefined, { admin: true }),
   setWhitelist: (text) => request('PUT', '/api/admin/whitelist', { text }, { admin: true }),
-  reset: (opts) => request('POST', '/api/admin/reset', opts, { admin: true }),
+  resetWinners: () => request('POST', '/api/admin/reset', {}, { admin: true }),
   draw: () => request('POST', '/api/draw', undefined, { admin: true }),
   confirm: () => request('POST', '/api/draw/confirm', undefined, { admin: true }),
 };

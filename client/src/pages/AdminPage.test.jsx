@@ -7,7 +7,7 @@ vi.mock('../api.js', async () => {
   const actual = await vi.importActual('../api.js');
   return {
     ...actual,
-    api: { adminState: vi.fn(), setWhitelist: vi.fn(), reset: vi.fn(), config: vi.fn(), login: vi.fn() },
+    api: { adminState: vi.fn(), setWhitelist: vi.fn(), resetWinners: vi.fn(), config: vi.fn(), login: vi.fn() },
   };
 });
 import { api, ApiError } from '../api.js';
@@ -18,10 +18,9 @@ import { routerFuture } from '../App.jsx';
 
 const state = {
   whitelist: ['a1', 'b2', 'c3'],
-  checkins: [{ code: 'a1', checkedInAt: 1 }],
-  winners: [],
+  winners: [{ code: 'b2', confirmedAt: 1 }],
   pending: null,
-  candidates: ['a1'],
+  candidates: ['a1', 'c3'],
 };
 
 function renderAdmin() {
@@ -39,10 +38,18 @@ beforeEach(() => {
 });
 
 describe('AdminPage', () => {
-  it('prefills whitelist and shows stats', async () => {
+  it('prefills whitelist and shows stats, marks winners, no check-in UI', async () => {
     renderAdmin();
     const ta = await screen.findByLabelText(/Danh sách mã/);
     await waitFor(() => expect(ta).toHaveValue('a1\nb2\nc3'));
+    const stat = (label) => screen.getByText(label).closest('div').querySelector('dd');
+    expect(stat('Trong danh sách')).toHaveTextContent('3');
+    expect(stat('Đã trúng')).toHaveTextContent('1');
+    expect(stat('Còn lại')).toHaveTextContent('2');
+    expect(screen.getByText('b2', { selector: 'li' })).toHaveClass('is-in');
+    expect(screen.getByText('a1', { selector: 'li' })).not.toHaveClass('is-in');
+    expect(screen.queryByText(/điểm danh/i)).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Reset/ }).map((b) => b.textContent)).toEqual(['Reset kết quả quay']);
   });
 
   it('lists invalid lines on 400', async () => {
@@ -63,16 +70,16 @@ describe('AdminPage', () => {
   });
 
   it('resets winners only after confirm', async () => {
-    api.reset.mockResolvedValue({ ok: true });
+    api.resetWinners.mockResolvedValue({ ok: true });
     renderAdmin();
     await screen.findByLabelText(/Danh sách mã/);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await userEvent.click(screen.getByRole('button', { name: 'Reset kết quả quay' }));
-    await waitFor(() => expect(api.reset).toHaveBeenCalledWith({ checkins: false, winners: true }));
+    await waitFor(() => expect(api.resetWinners).toHaveBeenCalledTimes(1));
     confirm.mockReturnValue(false);
-    api.reset.mockClear();
+    api.resetWinners.mockClear();
     await userEvent.click(screen.getByRole('button', { name: 'Reset kết quả quay' }));
-    expect(api.reset).not.toHaveBeenCalled();
+    expect(api.resetWinners).not.toHaveBeenCalled();
     confirm.mockRestore();
   });
 });
@@ -89,20 +96,19 @@ describe('AdminPage polling', () => {
     api.adminState.mockResolvedValue({
       ...state,
       whitelist: ['a1', 'b2', 'c3', 'zz'],
-      checkins: [{ code: 'a1', checkedInAt: 1 }, { code: 'b2', checkedInAt: 2 }],
+      winners: [{ code: 'b2', confirmedAt: 1 }, { code: 'a1', confirmedAt: 2 }],
+      candidates: ['c3', 'zz'],
     });
     await act(async () => { vi.advanceTimersByTime(5000); });
     const stat = (label) => screen.getByText(label).closest('div').querySelector('dd');
-    await waitFor(() => expect(stat('Đã điểm danh')).toHaveTextContent('2'));
-    expect(stat('Whitelist')).toHaveTextContent('4');
+    await waitFor(() => expect(stat('Đã trúng')).toHaveTextContent('2'));
+    expect(stat('Trong danh sách')).toHaveTextContent('4');
     expect(ta).toHaveValue('a1\nb2\nc3\nd4');
   });
 });
 
-describe('AdminPage whitelist save guard', () => {
+describe('AdminPage whitelist save', () => {
   afterEach(() => vi.restoreAllMocks());
-
-  const twoIn = { ...state, checkins: [{ code: 'a1', checkedInAt: 1 }, { code: 'b2', checkedInAt: 2 }] };
 
   async function editTo(value) {
     renderAdmin();
@@ -112,49 +118,15 @@ describe('AdminPage whitelist save guard', () => {
     if (value) await userEvent.type(ta, value);
   }
 
-  it('asks before deleting check-ins of removed codes; cancel aborts the save', async () => {
-    api.adminState.mockResolvedValue(twoIn);
+  it('saves without a confirm prompt and refills the textarea from the server', async () => {
     api.setWhitelist.mockResolvedValue({ count: 2 });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    await editTo(' B2 \nc3');
-    await userEvent.click(screen.getByRole('button', { name: 'Lưu danh sách' }));
-    expect(confirm).toHaveBeenCalledWith(
-      'Lưu danh sách mới sẽ xoá điểm danh của 1 người không còn trong danh sách. Tiếp tục?',
-    );
-    expect(api.setWhitelist).not.toHaveBeenCalled();
-
-    confirm.mockReturnValue(true);
-    await userEvent.click(screen.getByRole('button', { name: 'Lưu danh sách' }));
-    await waitFor(() => expect(api.setWhitelist).toHaveBeenCalledTimes(1));
-  });
-
-  it('counts every checked-in code that would be removed', async () => {
-    api.adminState.mockResolvedValue(twoIn);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    await editTo('c3');
-    await userEvent.click(screen.getByRole('button', { name: 'Lưu danh sách' }));
-    expect(confirm).toHaveBeenCalledWith(
-      'Lưu danh sách mới sẽ xoá điểm danh của 2 người không còn trong danh sách. Tiếp tục?',
-    );
-  });
-
-  it('does not ask when no checked-in code is removed', async () => {
-    api.adminState.mockResolvedValue(twoIn);
-    api.setWhitelist.mockResolvedValue({ count: 3 });
     const confirm = vi.spyOn(window, 'confirm');
-    await editTo('A1\nb2\nnew9');
-    await userEvent.click(screen.getByRole('button', { name: 'Lưu danh sách' }));
-    await waitFor(() => expect(api.setWhitelist).toHaveBeenCalledTimes(1));
-    expect(confirm).not.toHaveBeenCalled();
-  });
-
-  it('refills the textarea from the server after a successful save', async () => {
-    api.setWhitelist.mockResolvedValue({ count: 2 });
     await editTo('C3\nnew9');
-    api.adminState.mockResolvedValue({ ...state, whitelist: ['c3', 'new9'], checkins: [] });
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    api.adminState.mockResolvedValue({ ...state, whitelist: ['c3', 'new9'], candidates: ['c3', 'new9'] });
     await userEvent.click(screen.getByRole('button', { name: 'Lưu danh sách' }));
     await waitFor(() => expect(screen.getByLabelText(/Danh sách mã/)).toHaveValue('c3\nnew9'));
+    expect(api.setWhitelist).toHaveBeenCalledWith('C3\nnew9');
+    expect(confirm).not.toHaveBeenCalled();
   });
 });
 

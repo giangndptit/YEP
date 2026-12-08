@@ -2,6 +2,13 @@
 
 *Ngày: 2026-12-05 · Dự án: Web quay số trúng thưởng Year End Party — Samsung SDS, Solution Dev Group*
 
+> **Thay đổi 2026-12-08 — bỏ điểm danh** (thay thế mọi phần về điểm danh bên dưới):
+> - Danh sách admin nhập (whitelist) **chính là danh sách quay**: ứng viên = danh sách − người đã trúng. Không còn `POST /api/checkin`, `checkins.json`, localStorage hay highlight mã của mình.
+> - `/` chỉ hiển thị **danh sách người trúng thưởng** (đã xác nhận), tự cập nhật 4 giây/lần. `GET /api/state` trả `{ winners }`.
+> - `/admin`: thống kê *Trong danh sách / Đã trúng / Còn lại*, mã đã trúng có dấu ★; QR dẫn tới trang kết quả; chỉ còn nút **Reset kết quả quay** (`POST /api/admin/reset` xoá winners + pending).
+> - Sửa danh sách giữa chừng: người đã trúng vẫn giữ trong kết quả; kết quả chờ xác nhận bị huỷ nếu mã đó bị xoá khỏi danh sách. *(Quyết định của Claude.)*
+> - `/draw` hiển thị toàn bộ người còn trong danh sách quay; hiệu ứng, nhạc, quy trình quay → xác nhận giữ nguyên.
+
 ## 1. Mục đích
 
 Web dùng trong buổi Year End Party (~150 người) để:
