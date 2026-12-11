@@ -1,10 +1,11 @@
 # YEP Lucky Draw
 
-Web app quay số may mắn cho tiệc cuối năm: admin nhập danh sách quay và quay số trên màn hình lớn, mọi người xem danh sách trúng thưởng trên điện thoại.
+Web app quay số may mắn cho tiệc cuối năm: admin nhập danh sách quay, sếp bấm quay từ `/boss`, màn chiếu tự chạy hiệu ứng quay trực tiếp, mọi người xem danh sách trúng thưởng trên điện thoại.
 
-- `/` — danh sách người trúng thưởng (điện thoại)
+- `/` — trên **máy tính** (màn chiếu): màn quay 3D chỉ xem, tự chạy ngay khi có người bấm quay; trên **điện thoại** (màn < 1024px): danh sách người trúng thưởng
+- `/boss` — trang tiếng Hàn **không cần đăng nhập** cho sếp: nút 추첨 시작 (quay) → 당첨 확정 (xác nhận). Ai có link đều bấm được: đừng chiếu/gửi link này lên nhóm chung
 - `/login` → `/admin` — quản trị (danh sách quay, QR, reset kết quả)
-- `/draw` — màn hình quay số (trình chiếu); `/draw?lite` — chế độ nhẹ cho laptop yếu (xem bên dưới)
+- `/draw` — màn quay số của admin (có nút, dự phòng khi không dùng `/boss`); `/draw?lite` — chế độ nhẹ cho laptop yếu (xem bên dưới)
 
 ## Yêu cầu
 
@@ -52,6 +53,7 @@ pm2 save && pm2 startup   # tự chạy lại khi reboot
 
 Cập nhật code: `git pull && npm ci && npm run build && pm2 restart yep`.
 Luôn chạy đúng **1 process** (fork mode): toàn bộ trạng thái nằm trong bộ nhớ của process đó.
+Màn chiếu và `/boss` nhận cập nhật tức thì qua `GET /api/events` (Server-Sent Events); `deploy.sh` đã cấu hình nginx tắt buffering cho đường này.
 
 ## Biến môi trường
 
@@ -100,7 +102,9 @@ Màn `/draw` giới hạn độ phân giải WebGL (pixel ratio ≤ 1.25) và **
 4. Bấm **Reset kết quả quay** ở `/admin` để xoá kết quả chạy thử.
 
 Sửa danh sách giữa chừng: người đã trúng vẫn giữ trong kết quả; nếu kết quả đang chờ xác nhận là mã vừa bị xoá khỏi danh sách thì kết quả đó bị huỷ.
-5. Mở `/draw` (hoặc `/draw?lite` nếu máy yếu) trên máy chiếu và quay: bấm **QUAY SỐ** → hiệu ứng quay → **XÁC NHẬN KẾT QUẢ**. Danh sách trúng thưởng trên điện thoại chỉ cập nhật sau khi admin xác nhận kết quả.
+5. Mở `/` trên máy tính nối máy chiếu (toàn màn hình, F11) và **bấm vào màn hình một lần** để bật nhạc (trình duyệt chặn tự phát nhạc).
+6. Sếp mở `/boss` trên điện thoại/laptop: bấm **추첨 시작** → màn chiếu chạy hiệu ứng quay ngay lập tức → trên `/boss` hiện mã trúng → bấm **당첨 확정** để xác nhận. Danh sách trúng thưởng trên màn chiếu và điện thoại chỉ cập nhật sau khi xác nhận.
+7. Dự phòng: admin vẫn có thể quay từ `/draw` (hoặc `/draw?lite` nếu máy yếu); màn chiếu `/` cũng chạy hiệu ứng theo.
 
 ## Lưu ý
 

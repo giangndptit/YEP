@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -179,5 +179,48 @@ describe('lottery: crash-consistency of pending', () => {
     expect(d.pending.code).toBe('hm.trang');
     await lot2.confirm();
     expect(lot2.adminState().winners.map((w) => w.code)).toEqual(['nd.giang1', 'hm.trang']);
+  });
+});
+
+describe('lottery: live view and change events', () => {
+  it('liveState shows candidates, winner codes and the unconfirmed pending', async () => {
+    const lot = await make({ randomInt: () => 0 });
+    expect(lot.liveState()).toEqual({ candidates: WL.split('\n'), winners: [], pending: null });
+    await lot.draw();
+    expect(lot.liveState().pending).toEqual({ code: 'nd.giang1', drawnAt: expect.any(String) });
+    expect(lot.publicState()).toEqual({ winners: [] }); // phones still see confirmed only
+    await lot.confirm();
+    expect(lot.liveState()).toMatchObject({ winners: ['nd.giang1'], pending: null });
+    expect(lot.liveState().candidates).not.toContain('nd.giang1');
+  });
+
+  it('emits draw / confirm / reset / whitelist after each saved change, not on failures', async () => {
+    const lot = await make({ randomInt: () => 0 });
+    const seen = [];
+    const off = lot.subscribe((t) => seen.push([t, lot.liveState().pending?.code ?? null]));
+    await lot.draw();
+    await lot.draw(); // PENDING_EXISTS: no event
+    await lot.confirm();
+    await lot.confirm(); // NO_PENDING: no event
+    await lot.setWhitelist('bad code'); // invalid: no event
+    await lot.setWhitelist('hm.trang');
+    await lot.resetWinners();
+    expect(seen).toEqual([
+      ['draw', 'nd.giang1'],
+      ['confirm', null],
+      ['whitelist', null],
+      ['reset', null],
+    ]);
+    off();
+    await lot.draw();
+    expect(seen).toHaveLength(4);
+  });
+
+  it('a throwing listener does not break the change', async () => {
+    const lot = await make({ randomInt: () => 0 });
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    lot.subscribe(() => { throw new Error('boom'); });
+    expect((await lot.draw()).ok).toBe(true);
+    err.mockRestore();
   });
 });

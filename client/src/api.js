@@ -61,4 +61,6 @@ export const api = {
   resetWinners: () => request('POST', '/api/admin/reset', {}, { admin: true }),
   draw: () => request('POST', '/api/draw', undefined, { admin: true }),
   confirm: () => request('POST', '/api/draw/confirm', undefined, { admin: true }),
+  bossDraw: () => request('POST', '/api/boss/draw'),
+  bossConfirm: () => request('POST', '/api/boss/confirm'),
 };

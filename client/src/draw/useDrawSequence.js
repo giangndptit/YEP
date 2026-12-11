@@ -115,5 +115,20 @@ export function useDrawSequence({ draw, confirm, now = () => performance.now() }
     }
   }, [clearTimers]);
 
-  return { ...state, error, requesting, start, confirmResult, resumePending };
+  // Viewer mode (projector): play a draw that happened elsewhere, with no request.
+  const play = useCallback((code) => {
+    busy.current = true;
+    setError(null);
+    run(code);
+  }, [run]);
+
+  // Viewer mode: the result was confirmed (or reset) elsewhere.
+  const clear = useCallback(() => {
+    clearTimers();
+    busy.current = false;
+    setError(null);
+    setState(IDLE);
+  }, [clearTimers]);
+
+  return { ...state, error, requesting, start, confirmResult, resumePending, play, clear };
 }

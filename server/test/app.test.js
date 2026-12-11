@@ -130,3 +130,88 @@ describe('api', () => {
     expect(b.status).toBe(404);
   });
 });
+
+describe('boss endpoints (no login)', () => {
+  it('draw and confirm without a token', async () => {
+    await (admin('put', '/api/admin/whitelist')).send({ text: 'hm.trang' });
+    const d = await request(app).post('/api/boss/draw');
+    expect(d.status).toBe(200);
+    expect(d.body.pending.code).toBe('hm.trang');
+    expect((await request(app).post('/api/boss/draw')).body.error).toBe('PENDING_EXISTS');
+    const c = await request(app).post('/api/boss/confirm');
+    expect(c.status).toBe(200);
+    expect((await request(app).get('/api/state')).body.winners).toEqual(['hm.trang']);
+    expect((await request(app).post('/api/boss/draw')).body.error).toBe('NO_CANDIDATES');
+    expect((await request(app).post('/api/boss/confirm')).body.error).toBe('NO_PENDING');
+  });
+
+  it('admin-only routes stay protected', async () => {
+    expect((await request(app).put('/api/admin/whitelist').send({ text: 'x' })).status).toBe(401);
+    expect((await request(app).post('/api/admin/reset').send({})).status).toBe(401);
+  });
+});
+
+describe('GET /api/events (SSE)', () => {
+  async function openStream(a) {
+    const server = a.listen(0);
+    await new Promise((r) => server.once('listening', r));
+    const ctrl = new AbortController();
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/events`, { signal: ctrl.signal });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    const next = async () => {
+      for (;;) {
+        const i = buf.indexOf('\n\n');
+        if (i >= 0) {
+          const block = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          const data = block.split('\n').find((l) => l.startsWith('data: '));
+          if (data) return JSON.parse(data.slice(6));
+          if (block.startsWith(':')) return { comment: block };
+          continue;
+        }
+        const { value, done } = await reader.read();
+        if (done) throw new Error('stream ended');
+        buf += dec.decode(value, { stream: true });
+      }
+    };
+    const close = () => { ctrl.abort(); server.close(); };
+    return { res, next, close };
+  }
+
+  it('sends a snapshot, then every change with the live state', async () => {
+    await (admin('put', '/api/admin/whitelist')).send({ text: WL });
+    const s = await openStream(app);
+    try {
+      expect(s.res.headers.get('content-type')).toMatch(/text\/event-stream/);
+      expect(s.res.headers.get('x-accel-buffering')).toBe('no');
+      expect(await s.next()).toEqual({
+        type: 'state',
+        state: { candidates: ['nd.giang1', 'hm.trang'], winners: [], pending: null },
+      });
+      await request(app).post('/api/boss/draw');
+      const d = await s.next();
+      expect(d.type).toBe('draw');
+      expect(d.state.pending.code).toBe('nd.giang1');
+      await admin('post', '/api/draw/confirm');
+      expect(await s.next()).toEqual({
+        type: 'confirm',
+        state: { candidates: ['hm.trang'], winners: ['nd.giang1'], pending: null },
+      });
+    } finally {
+      s.close();
+    }
+  });
+
+  it('sends heartbeat comments', async () => {
+    const a = await createApp({ dataDir: dir, heartbeatMs: 20 });
+    const s = await openStream(a);
+    try {
+      expect((await s.next()).type).toBe('state');
+      expect(await s.next()).toEqual({ comment: ': ping' });
+    } finally {
+      s.close();
+    }
+  });
+});

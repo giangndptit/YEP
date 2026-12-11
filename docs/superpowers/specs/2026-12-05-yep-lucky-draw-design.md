@@ -2,6 +2,12 @@
 
 *Ngày: 2026-12-05 · Dự án: Web quay số trúng thưởng Year End Party — Samsung SDS, Solution Dev Group*
 
+> **Thay đổi 2026-12-12 — `/boss` và màn chiếu trực tiếp:**
+> - `/boss`: trang **tiếng Hàn, không đăng nhập** cho sếp. Nút 추첨 시작 (`POST /api/boss/draw`) → "추첨 중…" trong đúng thời lượng hiệu ứng → hiện mã trúng + nút 당첨 확정 (`POST /api/boss/confirm`). Dùng chung logic quay/xác nhận với admin.
+> - `/` trên **máy tính** (màn ≥ 1024px): màn quay 3D chỉ xem, không có nút. Nhận sự kiện qua SSE `GET /api/events` (snapshot khi kết nối + mỗi thay đổi `draw/confirm/reset/whitelist`, kèm `{ candidates, winners, pending }`, heartbeat 25 s) và chạy hiệu ứng ngay khi có lượt quay từ `/boss` hoặc `/draw`. Mở trang khi đã có kết quả chờ thì hiện thẳng kết quả. Xác nhận đến khi hiệu ứng chưa xong thì chạy hết hiệu ứng rồi mới về trạng thái chờ.
+> - `/` trên **điện thoại**: giữ nguyên danh sách trúng thưởng (chỉ kết quả đã xác nhận).
+> - Mã trúng hiện trên màn chiếu ngay khi quay (trước khi xác nhận); danh sách trúng thưởng chỉ cập nhật sau khi sếp xác nhận. *(Người dùng chọn.)*
+
 > **Thay đổi 2026-12-08 — bỏ điểm danh** (thay thế mọi phần về điểm danh bên dưới):
 > - Danh sách admin nhập (whitelist) **chính là danh sách quay**: ứng viên = danh sách − người đã trúng. Không còn `POST /api/checkin`, `checkins.json`, localStorage hay highlight mã của mình.
 > - `/` chỉ hiển thị **danh sách người trúng thưởng** (đã xác nhận), tự cập nhật 4 giây/lần. `GET /api/state` trả `{ winners }`.

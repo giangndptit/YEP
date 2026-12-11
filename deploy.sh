@@ -48,6 +48,16 @@ sudo tee "$NGINX_CONF" >/dev/null <<EOF
 server {
     listen 80;
     server_name ${DOMAIN};
+    # Realtime stream for the projector and /boss (Server-Sent Events): no buffering, long-lived.
+    location = /api/events {
+        proxy_pass http://127.0.0.1:${PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Connection '';
+        proxy_set_header Host \$host;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 1h;
+    }
     location / {
         proxy_pass http://127.0.0.1:${PORT};
         proxy_set_header Host \$host;

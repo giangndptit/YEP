@@ -210,3 +210,30 @@ describe('useDrawSequence', () => {
     expect(draw).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('useDrawSequence viewer mode', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('play() runs the full effect without any request; clear() returns to idle', () => {
+    const draw = vi.fn();
+    const { result } = renderHook(() => useDrawSequence({ draw, confirm: vi.fn() }));
+    act(() => result.current.play('ab'));
+    expect(result.current.phase).toBe('spinning');
+    expect(result.current.code).toBe('ab');
+    act(() => { vi.advanceTimersByTime(result.current.timeline.totalMs); });
+    expect(result.current.phase).toBe('awaitingConfirm');
+    expect(draw).not.toHaveBeenCalled();
+    act(() => result.current.clear());
+    expect(result.current.phase).toBe('idle');
+    expect(result.current.code).toBeNull();
+  });
+
+  it('clear() mid-animation cancels the remaining timers', () => {
+    const { result } = renderHook(() => useDrawSequence({ draw: vi.fn(), confirm: vi.fn() }));
+    act(() => result.current.play('abc'));
+    act(() => result.current.clear());
+    act(() => { vi.advanceTimersByTime(60000); });
+    expect(result.current.phase).toBe('idle');
+  });
+});

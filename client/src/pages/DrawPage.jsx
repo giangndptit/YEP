@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import confetti from 'canvas-confetti';
 import { api } from '../api.js';
 import { usePolling } from '../hooks/usePolling.js';
+import { useLiveState } from '../hooks/useLiveState.js';
 import CodeList from '../components/CodeList.jsx';
 import WinnerList from '../components/WinnerList.jsx';
 import { useDrawSequence } from '../draw/useDrawSequence.js';
@@ -89,7 +90,21 @@ const STATUS = {
   arranging: 'Ai sẽ là người may mắn?',
 };
 
+// Admin /draw: QUAY SỐ + XÁC NHẬN buttons, data from the admin API.
 export default function DrawPage() {
+  const { data, refresh } = usePolling(api.adminState, 5000);
+  return <DrawScreen mode="admin" data={data} refresh={refresh} />;
+}
+
+// Projector (/ on a computer): no buttons, plays every draw pushed by the server
+// (from /boss or /draw) as it happens.
+export function ProjectorPage() {
+  const live = useLiveState();
+  return <DrawScreen mode="viewer" data={live.state} liveEvent={live.event} connected={live.connected} />;
+}
+
+function DrawScreen({ mode, data, refresh, liveEvent = null, connected = true }) {
+  const viewer = mode === 'viewer';
   const scale = useStageScale();
   const lite = useMemo(() => isLiteMode(), []);
   const [degraded, setDegraded] = useState(false);
@@ -97,7 +112,6 @@ export default function DrawPage() {
   const hasBg = useOptionalImage('/assets/bg-draw.jpg');
   const hasTitle = useOptionalImage('/assets/title.png');
   const hasLogo = useOptionalImage('/assets/logo.png');
-  const { data, refresh } = usePolling(api.adminState, 5000);
   const seq = useDrawSequence({ draw: api.draw, confirm: api.confirm });
   const { phase, code, timeline, droppedCount, error, requesting } = seq;
 
@@ -137,13 +151,45 @@ export default function DrawPage() {
     return () => { alive = false; disarm(); };
   }, [music]);
 
-  // Resume an unconfirmed result once, on the first admin state we receive.
+  // Admin: resume an unconfirmed result once, on the first admin state we receive.
   const resumed = useRef(false);
   useEffect(() => {
-    if (!data || resumed.current) return;
+    if (viewer || !data || resumed.current) return;
     resumed.current = true;
     if (data.pending?.code && phase === 'idle') seq.resumePending(data.pending.code);
-  }, [data, phase, seq]);
+  }, [viewer, data, phase, seq]);
+
+  // Viewer: react exactly once to each live event.
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const codeRef = useRef(code);
+  codeRef.current = code;
+  const handledEvent = useRef(0);
+  const clearWhenDone = useRef(false); // confirmed before the show ended: finish it first
+  useEffect(() => {
+    if (!viewer || !liveEvent || liveEvent.id === handledEvent.current) return;
+    handledEvent.current = liveEvent.id;
+    const pending = liveEvent.state.pending;
+    clearWhenDone.current = false;
+    if (pending) {
+      if (liveEvent.type === 'draw') {
+        music.start();
+        seq.play(pending.code);
+      } else if (codeRef.current !== pending.code) {
+        seq.resumePending(pending.code); // opened (or reconnected) after the draw: show the result
+      }
+      return;
+    }
+    if (phaseRef.current === 'idle') return;
+    if (phaseRef.current === 'awaitingConfirm') seq.clear();
+    else clearWhenDone.current = true;
+  }, [viewer, liveEvent, music, seq]);
+  useEffect(() => {
+    if (phase === 'awaitingConfirm' && clearWhenDone.current) {
+      clearWhenDone.current = false;
+      seq.clear();
+    }
+  }, [phase, seq]);
 
   // Phase-driven side effects: music + confetti.
   const prevPhase = useRef(phase);
@@ -175,7 +221,8 @@ export default function DrawPage() {
   );
 
   const candidates = data?.candidates ?? [];
-  const winners = useMemo(() => (data?.winners ?? []).map((w) => w.code), [data]);
+  // Admin API sends { code, confirmedAt } objects; the live stream sends plain codes.
+  const winners = useMemo(() => (data?.winners ?? []).map((w) => (typeof w === 'string' ? w : w.code)), [data]);
   // Measure the real grid box (layout px of the unscaled stage) and fit into it.
   const candRef = useRef(null);
   const [listSize, setListSize] = useState({ w: LIST_W, h: LIST_H });
@@ -191,7 +238,7 @@ export default function DrawPage() {
     return () => ro.disconnect();
   }, []);
   const grid = useMemo(() => fitCodeGrid(candidates, listSize.w, listSize.h), [candidates, listSize]);
-  const noneLeft = data !== null && candidates.length === 0 && phase === 'idle';
+  const noneLeft = !viewer && data != null && candidates.length === 0 && phase === 'idle';
 
   const onDraw = useCallback(async () => {
     if (phase !== 'idle' || requesting || candidates.length === 0) return;
@@ -204,7 +251,7 @@ export default function DrawPage() {
 
   const onConfirm = useCallback(async () => {
     await seq.confirmResult();
-    refresh();
+    refresh?.();
   }, [seq, refresh]);
 
   const winnerListRef = useRef(null);
@@ -283,7 +330,7 @@ export default function DrawPage() {
           </div>
 
           <div className="draw-actions">
-            {phase === 'awaitingConfirm' ? (
+            {viewer ? null : phase === 'awaitingConfirm' ? (
               <button className="draw-btn confirm" onClick={onConfirm}>XÁC NHẬN KẾT QUẢ</button>
             ) : (
               <button
@@ -293,6 +340,9 @@ export default function DrawPage() {
               >
                 QUAY SỐ
               </button>
+            )}
+            {viewer && data && !connected && (
+              <p className="draw-sound-hint">Mất kết nối, đang kết nối lại…</p>
             )}
             {needsTap && (
               <p className="draw-sound-hint">Bấm vào màn hình để bật nhạc</p>

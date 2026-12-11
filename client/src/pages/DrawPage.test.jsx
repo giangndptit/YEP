@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -15,7 +15,9 @@ vi.mock('../api.js', async () => {
   return { ...actual, api: { adminState: vi.fn(), draw: vi.fn(), confirm: vi.fn() } };
 });
 import { api, ApiError } from '../api.js';
-import DrawPage from './DrawPage.jsx';
+import DrawPage, { ProjectorPage } from './DrawPage.jsx';
+import { act } from '@testing-library/react';
+import { computeTimeline } from '../draw/timeline.js';
 
 const state = { whitelist: ['a1', 'b2'], checkins: [], winners: [], pending: null, candidates: ['a1', 'b2'] };
 
@@ -164,5 +166,75 @@ describe('DrawPage logo', () => {
     await screen.findByRole('button', { name: 'QUAY SỐ' });
     unmount();
     expect(music.dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ProjectorPage (viewer mode)', () => {
+  class FakeES {
+    static last = null;
+    constructor(url) { this.url = url; FakeES.last = this; }
+    close() {}
+    push(type, s) { act(() => { this.onmessage?.({ data: JSON.stringify({ type, state: s }) }); }); }
+  }
+  const live = { candidates: ['a1', 'b2'], winners: [], pending: null };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    music.startBackground.mockResolvedValue(true);
+    music.hasBackground.mockReturnValue(true);
+    vi.stubGlobal('EventSource', FakeES);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('has no buttons and never calls the admin API', async () => {
+    render(<ProjectorPage />);
+    expect(FakeES.last.url).toBe('/api/events');
+    FakeES.last.push('state', live);
+    expect(await screen.findByText('a1')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(api.adminState).not.toHaveBeenCalled();
+    expect(api.draw).not.toHaveBeenCalled();
+  });
+
+  it('plays a pushed draw with music, then adds the winner when it is confirmed', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    render(<ProjectorPage />);
+    FakeES.last.push('state', live);
+    FakeES.last.push('draw', { ...live, pending: { code: 'b2', drawnAt: 't' } });
+    expect(screen.getByText('Đang quay…')).toBeInTheDocument();
+    expect(music.start).toHaveBeenCalledTimes(1);
+    act(() => { vi.advanceTimersByTime(computeTimeline('b2').totalMs); });
+    expect(screen.getByText('b2', { selector: '.result-code' })).toBeInTheDocument();
+    FakeES.last.push('confirm', { candidates: ['a1'], winners: ['b2'], pending: null });
+    expect(screen.queryByText('b2', { selector: '.result-code' })).toBeNull();
+    const right = document.querySelector('.draw-right');
+    expect(right).toHaveTextContent('b2');
+  });
+
+  it('a confirm that arrives mid-show lets the show finish first', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    render(<ProjectorPage />);
+    FakeES.last.push('draw', { ...live, pending: { code: 'a1', drawnAt: 't' } });
+    FakeES.last.push('confirm', { candidates: ['b2'], winners: ['a1'], pending: null });
+    expect(screen.getByText('Đang quay…')).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(computeTimeline('a1').totalMs); });
+    expect(screen.queryByText('a1', { selector: '.result-code' })).toBeNull();
+  });
+
+  it('opened after the draw: shows the pending result at once, without replaying', async () => {
+    render(<ProjectorPage />);
+    FakeES.last.push('state', { ...live, pending: { code: 'a1', drawnAt: 't' } });
+    expect(await screen.findByText('a1', { selector: '.result-code' })).toBeInTheDocument();
+    expect(music.start).not.toHaveBeenCalled();
+  });
+
+  it('shows a reconnecting hint when the stream drops', async () => {
+    render(<ProjectorPage />);
+    FakeES.last.push('state', live);
+    act(() => { FakeES.last.onerror?.(); });
+    expect(await screen.findByText('Mất kết nối, đang kết nối lại…')).toBeInTheDocument();
   });
 });

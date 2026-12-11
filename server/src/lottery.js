@@ -34,6 +34,14 @@ export async function createLottery(
 
   await sanitizePending();
 
+  const listeners = new Set();
+  // type: 'draw' | 'confirm' | 'reset' | 'whitelist'. Called after the change is saved.
+  const emit = (type) => {
+    for (const fn of listeners) {
+      try { fn(type); } catch (err) { console.error(err); }
+    }
+  };
+
   function candidates() {
     const won = new Set(winners.map((w) => w.code));
     return whitelist.filter((code) => !won.has(code));
@@ -51,11 +59,27 @@ export async function createLottery(
         names.push('pending');
       }
       await save(names);
+      emit('whitelist');
       return { ok: true, count: codes.length };
     },
 
     publicState() {
       return { winners: winners.map((w) => w.code) };
+    },
+
+    // Public live view for the projector and /boss. Unlike publicState() it includes
+    // the unconfirmed result: the projector plays the draw as it happens.
+    liveState() {
+      return {
+        candidates: candidates(),
+        winners: winners.map((w) => w.code),
+        pending: pending ? { code: pending.code, drawnAt: pending.drawnAt } : null,
+      };
+    },
+
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
     },
 
     adminState() {
@@ -74,6 +98,7 @@ export async function createLottery(
       if (cands.length === 0) return { ok: false, error: 'NO_CANDIDATES' };
       pending = { code: cands[randomInt(cands.length)], drawnAt: now() };
       await save(['pending']);
+      emit('draw');
       return { ok: true, pending: snap(pending) };
     },
 
@@ -84,6 +109,7 @@ export async function createLottery(
       winners = [...winners, winner];
       pending = null;
       await save(['winners', 'pending']);
+      emit('confirm');
       return { ok: true, winner: snap(winner) };
     },
 
@@ -91,6 +117,7 @@ export async function createLottery(
       winners = [];
       pending = null;
       await save(['winners', 'pending']);
+      emit('reset');
     },
   };
 }
